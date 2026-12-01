@@ -398,12 +398,15 @@
                 if (km > 0) then
                     r = ONE/ab(kv + 1, j)
                     ab(kv + 2:kv + km + 1, j) = r*ab(kv + 2:kv + km + 1, j)
-                    ! rank-one update of the km x (ju - j) block to the right
+                    ! rank-one update of the km x (ju - j) block to the right; the
+                    ! columns are independent, so threads give the same bits
+                    !$omp parallel do private(t) if (km*(ju - j) >= GBTRF_OMP_MIN)
                     do c = 1, ju - j
                         t = ab(kv + 1 - c, j + c)
                         if (t /= ZERO) ab(kv + 2 - c:kv + km + 1 - c, j + c) = &
                             ab(kv + 2 - c:kv + km + 1 - c, j + c) - t*ab(kv + 2:kv + km + 1, j)
                     end do
+                    !$omp end parallel do
                 end if
             else if (info == 0) then
                 info = j

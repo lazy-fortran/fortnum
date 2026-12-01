@@ -24,6 +24,9 @@ module fortnum_lapack_lu
     integer, parameter :: LASWP_NB = 32
     !> Panel width and column block of the threaded GETRF.
     integer, parameter :: GETRF_NB = 64
+    !> Multiply-adds of one GBTRF pivot step from which its column updates run
+    !> on threads.
+    integer, parameter :: GBTRF_OMP_MIN = 65536
 
 
 contains
