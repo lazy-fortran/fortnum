@@ -59,15 +59,9 @@ measured on a quiet reference host:
 
 Commit the new baseline with the implementation that changed it.
 
-The weekly `reference benchmarks` workflow runs on the self-hosted runner
-labeled `ryzen9-5950x`. It verifies the CPU model, pins execution to CPU 4,
-checks the committed baseline, and retains raw JSON, peak-RSS, cache-counter,
-host, compiler, and source-revision evidence as a workflow artifact. It never
-rewrites or commits the baseline automatically.
-
-The hosted CI runner also re-selects the fused and separate Dawson JVP and VJP
-candidates. Reproduce its machine-readable wall-clock, peak-RSS, validation,
-and cache-counter record with:
+Reproduce the machine-readable wall-clock, peak-RSS, validation and
+cache-counter record of the fused and separate Dawson JVP and VJP candidates
+with:
 
 ```bash
 python3 benchmark/collect_dawson_family.py \
