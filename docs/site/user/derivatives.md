@@ -1,4 +1,24 @@
-# Derivatives in fortnum
+---
+title: Derivatives
+---
+
+## Example
+
+```fortran
+{!examples/doc/derivatives.f90!}
+```
+
+```text
+{!build/doc-media/derivatives.txt!}
+```
+
+![Error of the central difference against the analytical derivative of the Dawson function at x = 0.5, against the step h](|media|/central_difference.png)
+
+The central difference error falls as h² until rounding error, of order
+epsilon/h, takes over near h = 1e-5. The analytical product has no step and
+no truncation error.
+
+## Products
 
 Many fortnum procedures come with derivative products: forward products (JVPs),
 reverse products (VJPs), gradients and, where useful, Hessian-vector products.
@@ -30,7 +50,7 @@ Quantities defined by a residual equation always have an implicit
 
 Symbolic algebra and code generation are done at build time by
 [fortsym](https://github.com/lazy-fortran/fortsym). Generated production
-kernels are committed under `src/generated`; temporary variants and Enzyme
+kernels are committed under `src/generated`. Temporary variants and Enzyme
 wrappers stay in the build tree.
 
 ## Benchmarks
@@ -38,13 +58,13 @@ wrappers stay in the build tree.
 Measurements are committed under `benchmark/reference`, with cross-kernel
 statistics in `benchmark/report/data/mechanism_tournaments.csv`. Each record
 includes the validation result, workload shape, compiler and hardware, wall-clock
-time and peak memory. See [benchmark/README.md](../benchmark/README.md) for how
+time and peak memory. See [benchmark/README.md](https://github.com/lazy-fortran/fortnum/blob/main/benchmark/README.md) for how
 to reproduce the reports.
 
 ## Further reading
 
-- [Derivative contract](design/ad.md)
-- [Kernel ownership inventory](design/derivative_kernel_inventory.csv)
-- [CPU/GPU contract](design/gpu.md)
-- [Evidence report](design/differentiation_report.md)
-- [Choosing the differentiation backend](api.md#choosing-the-differentiation-backend)
+- [Derivative contract](https://github.com/lazy-fortran/fortnum/blob/main/docs/design/ad.md)
+- [Kernel ownership inventory](https://github.com/lazy-fortran/fortnum/blob/main/docs/design/derivative_kernel_inventory.csv)
+- [CPU/GPU contract](https://github.com/lazy-fortran/fortnum/blob/main/docs/design/gpu.md)
+- [Evidence report](https://github.com/lazy-fortran/fortnum/blob/main/docs/design/differentiation_report.md)
+- [Choosing the differentiation backend](modules.html#choosing-the-differentiation-backend)

@@ -14,6 +14,7 @@ openmp = "*"
 
 [dev-dependencies]
 test-drive = { git = "https://github.com/fortran-lang/test-drive.git", rev = "791484a79a24cbc00be6f74e53c6e030cb75efe2" }
+fortplot = { git = "https://github.com/lazy-fortran/fortplot.git", rev = "182cdebd05a4596d2faa7286f7be49e709fbe6c4" }
 
 # C sources are not recognized as programs by automatic discovery.
 # Declare this entry point so it is not linked into every Fortran test.
@@ -21,6 +22,52 @@ test-drive = { git = "https://github.com/fortran-lang/test-drive.git", rev = "79
 name = "capi_smoke"
 source-dir = "test/capi"
 main = "smoke.c"
+
+# Documentation examples: fo doc runs them in build/doc-media.
+[[example]]
+name = "quickstart"
+source-dir = "examples/doc"
+main = "quickstart.f90"
+
+[[example]]
+name = "special_functions"
+source-dir = "examples/doc"
+main = "special_functions.f90"
+
+[[example]]
+name = "integration"
+source-dir = "examples/doc"
+main = "integration.f90"
+
+[[example]]
+name = "ode"
+source-dir = "examples/doc"
+main = "ode.f90"
+
+[[example]]
+name = "roots"
+source-dir = "examples/doc"
+main = "roots.f90"
+
+[[example]]
+name = "eigenproblem"
+source-dir = "examples/doc"
+main = "eigenproblem.f90"
+
+[[example]]
+name = "derivatives"
+source-dir = "examples/doc"
+main = "derivatives.f90"
+
+[[example]]
+name = "random_numbers"
+source-dir = "examples/doc"
+main = "random_numbers.f90"
+
+[[example]]
+name = "verified"
+source-dir = "examples/doc"
+main = "verified.f90"
 
 [fortran]
 implicit-typing = false
@@ -66,3 +113,31 @@ test_fortnum_integrate_singular_oracle = [
 test_fortnum_levin_oracle = ["test/oracle/data/levin_u.csv"]
 
 test_fortnum_coulomb = ["test/oracle/data/coulomb_fg0.dat"]
+
+[extra.fdoc]
+project = "fortnum"
+summary = "Numerical library for modern Fortran"
+project_github = "https://github.com/lazy-fortran/fortnum"
+license = "MIT"
+src_dir = ["./src"]
+page_dir = "./docs/site"
+media_dir = "./build/doc-media"
+output_dir = "./build/doc"
+front_page_file = "README.md"
+display = ["public", "protected"]
+source = false
+graph = false
+search = true
+
+[extra.fo.doc]
+examples = [
+    "quickstart",
+    "special_functions",
+    "integration",
+    "ode",
+    "roots",
+    "eigenproblem",
+    "derivatives",
+    "random_numbers",
+    "verified",
+]

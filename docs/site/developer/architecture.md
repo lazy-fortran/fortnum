@@ -1,6 +1,6 @@
-# Architecture
-
-Status: current repository contract.
+---
+title: Architecture
+---
 
 ## Package boundaries
 
@@ -23,7 +23,7 @@ testing       oracle-table support
 ```
 
 The exact source list is in `src/CMakeLists.txt`. There is no external
-numerical dependency; BLAS and LAPACK are fortnum's own (`src/blas`,
+numerical dependency. BLAS and LAPACK are fortnum's own (`src/blas`,
 `src/lapack`).
 
 ## State ownership
@@ -78,7 +78,7 @@ Mathematical operator boundaries determine custom rules:
 - stable special-function recurrences remain intact
 - explicit local algebra can be generated
 
-See [design/ad.md](design/ad.md) for the normative derivative contract.
+See [design/ad.md](https://github.com/lazy-fortran/fortnum/blob/main/docs/design/ad.md) for the normative derivative contract.
 
 ## Generated sources
 
@@ -97,7 +97,7 @@ GPU builds support individually validated `analytical` device leaves.
 OpenACC and OpenMP target wrappers use the same pure numerical body. Backend
 selection occurs outside launch loops, and host fallback is an error.
 
-See [design/gpu.md](design/gpu.md) for the support matrix and acceptance gates.
+See [design/gpu.md](https://github.com/lazy-fortran/fortnum/blob/main/docs/design/gpu.md) for the support matrix and acceptance gates.
 
 ## Verification
 

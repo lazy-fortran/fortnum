@@ -1,6 +1,6 @@
-# libneo derivative migration
-
-Status: current mapping guide.
+---
+title: libneo derivatives
+---
 
 Use the product required by the downstream algorithm. Keep the same active
 arguments and numerical convention as the primal call.
