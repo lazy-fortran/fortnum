@@ -22,6 +22,7 @@ module fortnum_special_toroidal
     public :: toroidal_p_derivative, toroidal_q_derivative
     public :: toroidal_p_second_derivative, toroidal_q_second_derivative
     public :: toroidal_q_sequence, toroidal_q_log_split
+    public :: toroidal_q_log_split_jet
     public :: toroidal_q_sequence_batch, toroidal_q_log_split_batch
 
     integer, parameter :: max_series_terms = 100000
@@ -365,7 +366,7 @@ contains
         real(dp), intent(in) :: x
         real(dp), intent(out) :: p(0:nmax), r(0:nmax)
         real(dp), intent(out), optional :: dpdx(0:nmax), drdx(0:nmax)
-        real(dp) :: t, gap, nu, pe, pt, re, rt
+        real(dp) :: t, gap, nu, pj(0:1), rj(0:1)
         real(dp) :: dpv(0:nmax), drv(0:nmax), p1, r1
         real(dp) :: pp(0:1), rr(0:1)
         integer :: n
@@ -380,9 +381,9 @@ contains
             t = 0.5_dp*(x - 1.0_dp)
             if (t < series_t_limit(nmax)) then
                 do n = 0, nmax
-                    call log_split_series(n, t, pe, pt, re, rt)
-                    dpv(n) = 0.5_dp*pt
-                    drv(n) = 0.5_dp*rt
+                    call log_split_series(n, t, 1, pj, rj)
+                    dpv(n) = 0.5_dp*pj(1)
+                    drv(n) = 0.5_dp*rj(1)
                 end do
             else
                 gap = (x - 1.0_dp)*(x + 1.0_dp)
@@ -417,14 +418,78 @@ contains
         ts = min(0.2_dp, 2.0_dp/real(nmax + 1, dp)**2)
     end function series_t_limit
 
-    pure subroutine log_split_series(m, t, p, pt, r, rt)
+    pure subroutine toroidal_q_log_split_jet(nmax, x, nd, p, r)
+        !! x derivatives of orders 0..nd of the split pieces of
+        !! toroidal_q_log_split: p(k, n) = d^k p_n/dx^k, r(k, n) = d^k r_n/dx^k,
+        !! n = 0..nmax, k = 0..nd.  Orders 0 and 1 are those of
+        !! toroidal_q_log_split.  The orders k >= 2 of mode n are the
+        !! term-by-term derivatives of its Taylor series in t = (x-1)/2 for
+        !! t < min(0.2, 2/(n+1)^2), and beyond that limit they follow from
+        !! the Legendre equation (x^2-1) y'' + 2x y' - lam y = h,
+        !! lam = n^2 - 1/4, with h = 0 for p and h = (x+1) p' + p/2 for r
+        !! (the logarithm moved to the right-hand side), differentiated j
+        !! times:
+        !!   (x^2-1) y^(j+2) = h^(j) - 2(j+1) x y^(j+1) - (j(j+1) - lam) y^(j),
+        !!   h^(j) = (x+1) p^(j+1) + (j + 1/2) p^(j).
+        !! x <= 1 or NaN gives NaN.
+        integer, intent(in) :: nmax, nd
+        real(dp), intent(in) :: x
+        real(dp), intent(out) :: p(0:nd, 0:nmax), r(0:nd, 0:nmax)
+        real(dp) :: t, gap, lam, h, pv(0:nmax), rv(0:nmax), dpv(0:nmax), &
+            drv(0:nmax), scale, ps(0:nd), rs(0:nd)
+        integer :: n, j, k
+
+        if (nmax < 0 .or. nd < 0) return
+        if (.not. (x > 1.0_dp)) then
+            p = ieee_value(x, ieee_quiet_nan)
+            r = p
+            return
+        end if
+        ! orders 0 and 1 exactly as toroidal_q_log_split returns them
+        call toroidal_q_log_split(nmax, x, pv, rv, dpv, drv)
+        p(0, :) = pv
+        r(0, :) = rv
+        if (nd < 1) return
+        p(1, :) = dpv
+        r(1, :) = drv
+        if (nd < 2) return
+        t = 0.5_dp*(x - 1.0_dp)
+        gap = (x - 1.0_dp)*(x + 1.0_dp)
+        do n = 0, nmax
+            if (t < series_t_limit(n)) then
+                ! the series of mode n is accurate up to its own limit, which
+                ! keeps the division by x^2 - 1 away from the cut
+                call log_split_series(n, t, nd, ps, rs)
+                scale = 0.25_dp
+                do k = 2, nd
+                    p(k, n) = scale*ps(k)
+                    r(k, n) = scale*rs(k)
+                    scale = 0.5_dp*scale
+                end do
+                cycle
+            end if
+            lam = real(n, dp)**2 - 0.25_dp
+            do j = 0, nd - 2
+                p(j + 2, n) = (-2.0_dp*(j + 1)*x*p(j + 1, n) &
+                    - (real(j*(j + 1), dp) - lam)*p(j, n))/gap
+                h = (x + 1.0_dp)*p(j + 1, n) + (j + 0.5_dp)*p(j, n)
+                r(j + 2, n) = (h - 2.0_dp*(j + 1)*x*r(j + 1, n) &
+                    - (real(j*(j + 1), dp) - lam)*r(j, n))/gap
+            end do
+        end do
+    end subroutine toroidal_q_log_split_jet
+
+    pure subroutine log_split_series(m, t, nd, p, r)
         !! Taylor sums p_m(t) = P_(m-1/2)(1+2t), the analytic part r_m(t) of
-        !! Q_(m-1/2)(1+2t) = -ln(t) p_m/2 + r_m and their t derivatives.
-        integer, intent(in) :: m
+        !! Q_(m-1/2)(1+2t) = -ln(t) p_m/2 + r_m and their t derivatives of
+        !! orders 0..nd, p(k) = d^k p_m/dt^k, summed term by term.
+        integer, intent(in) :: m, nd
         real(dp), intent(in) :: t
-        real(dp), intent(out) :: p, pt, r, rt
+        real(dp), intent(out) :: p(0:nd), r(0:nd)
         real(dp), parameter :: ln2 = 0.693147180559945309417232121458176568_dp
-        real(dp) :: lam, c, cn, e, en, tk, kk, a, d1, d2, ratio
+        real(dp) :: lam, c, cn, e, en, kk, a, ratio, fall, dc, de
+        real(dp) :: tpow(0:nd)
+        logical :: small
         integer :: k, j
 
         lam = real(m, dp)**2 - 0.25_dp
@@ -433,31 +498,34 @@ contains
         do j = 1, m
             e = e - 2.0_dp/real(2*j - 1, dp)
         end do
-        tk = 1.0_dp
         p = 0.0_dp
-        pt = 0.0_dp
         r = 0.0_dp
-        rt = 0.0_dp
+        tpow = 0.0_dp
         do k = 0, 300
             kk = real(k, dp)
             a = lam - kk*(kk + 1.0_dp)
             cn = c*a/(kk + 1.0_dp)**2
             en = ((kk + 1.0_dp)*cn + (kk + 0.5_dp)*c + a*e)/(kk + 1.0_dp)**2
-            p = p + c*tk
-            r = r + e*tk
-            d1 = (kk + 1.0_dp)*cn*tk
-            d2 = (kk + 1.0_dp)*en*tk
-            pt = pt + d1
-            rt = rt + d2
+            ! tpow(j) = t^(k-j) for k >= j
+            if (k <= nd) tpow(k) = 1.0_dp
+            small = .true.
+            fall = 1.0_dp
+            do j = 0, min(k, nd)
+                dc = c*fall*tpow(j)
+                de = e*fall*tpow(j)
+                p(j) = p(j) + dc
+                r(j) = r(j) + de
+                small = small .and. abs(dc) <= 1.0e-18_dp*abs(p(j)) &
+                    .and. abs(de) <= 1.0e-18_dp*abs(r(j))
+                fall = fall*(kk - j)
+            end do
             ratio = abs(a)*t/(kk + 1.0_dp)**2
-            tk = tk*t
+            do j = 0, min(k, nd)
+                tpow(j) = tpow(j)*t
+            end do
             c = cn
             e = en
-            if (ratio < 0.5_dp .and. k >= 2) then
-                if (abs(d1) <= 1.0e-18_dp*abs(pt) .and. &
-                    abs(d2) <= 1.0e-18_dp*abs(rt) .and. &
-                    abs(c*tk) <= 1.0e-18_dp*abs(p)) exit
-            end if
+            if (ratio < 0.5_dp .and. k >= nd + 2 .and. small) exit
         end do
     end subroutine log_split_series
 
