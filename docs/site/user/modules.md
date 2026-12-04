@@ -77,7 +77,7 @@ with mpmath. It is not a production dependency.
 | Riccati-Bessel tables | `riccati_bessel` | none |
 | complex spherical harmonics | `spherical_harmonic` | angular derivatives, `spherical_harmonic_product_coefficient` |
 | complete elliptic integrals | `ellip_k`, `ellip_e` | `ellip_k_derivative`, `ellip_e_derivative`, `ellip_k_jvp`, `ellip_k_vjp`, `ellip_e_jvp`, `ellip_e_vjp` |
-| toroidal associated Legendre | `toroidal_p`, `toroidal_q` | `toroidal_p_derivative`, `toroidal_q_derivative`; sequences `toroidal_q_sequence` (with optional \(dQ/dx\)), `toroidal_q_log_split`, and OpenMP batches `toroidal_q_sequence_batch`, `toroidal_q_log_split_batch` |
+| toroidal associated Legendre | `toroidal_p`, `toroidal_q` | `toroidal_p_derivative`, `toroidal_q_derivative`; sequences `toroidal_q_sequence` (with optional \(dQ/dx\)), `toroidal_q_log_split`, `toroidal_q_log_split_jet` (higher \(x\) derivatives), and OpenMP batches `toroidal_q_sequence_batch`, `toroidal_q_log_split_batch` |
 
 Domain modules expose additional products:
 
@@ -208,6 +208,10 @@ returns \(Q_{n-1/2}=L\,p_n+r_n\) with \(L=-\tfrac12\ln((x-1)/2)\),
 quadrature (\(p_n\sim x^n\) must stay finite). The optional \(dp_n/dx\),
 \(dr_n/dx\) are summed from the Taylor series in \(t=(x-1)/2\) near the cut
 (accurate down to \(x-1=2\times10^{-16}\)) and follow from DLMF 14.10.4
+elsewhere. `toroidal_q_log_split_jet(nmax,x,nd,p,r)` returns the
+derivatives \(d^kp_n/dx^k\), \(d^kr_n/dx^k\) for \(k=0..n_d\) in
+`p(0:nd,0:nmax)`, `r(0:nd,0:nmax)`: orders \(k\ge2\) from the Taylor series
+of mode \(n\) near the cut and from the differentiated Legendre equation
 elsewhere. The `_batch` forms take
 `x(:)` and fill `q(0:nmax,size(x))` with OpenMP over the points. The order-0
 `toroidal_q` for \(n\ge2\) uses the same sequence kernel.
