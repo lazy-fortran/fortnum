@@ -33,8 +33,8 @@ module fortnum_rng
     ! KAT against the published Random123 vectors (rng.md §7).
     public :: rng_threefry2x64
 
-    ! Caller-owned generator state. The reproducible state is key and counter;
-    ! buffer/spare are derived caches that seed and split clear (rng.md §2).
+    !> Caller-owned generator state. The reproducible state is key and counter;
+    !> buffer/spare are derived caches that seed and split clear.
     type :: rng_t
         integer(int64) :: key(2)       = 0_int64
         integer(int64) :: counter(2)   = 0_int64
@@ -69,9 +69,9 @@ module fortnum_rng
 
 contains
 
-    ! Turn one 64-bit seed into a 128-bit key by running SplitMix64 twice.
-    ! SplitMix64 spreads a low-entropy seed across all key bits, so nearby
-    ! seeds give unrelated streams (rng.md §3). The counter and caches reset.
+    !> Turn one 64-bit seed into a 128-bit key by running SplitMix64 twice.
+    !> SplitMix64 spreads a low-entropy seed across all key bits, so nearby
+    !> seeds give unrelated streams. The counter and caches reset.
     pure subroutine rng_seed(g, seed, status)
         type(rng_t),            intent(out) :: g
         integer(int64),         intent(in)  :: seed
@@ -91,10 +91,10 @@ contains
         call status_set(status, FORTNUM_OK, "")
     end subroutine rng_seed
 
-    ! Derive an independent substream. The child keeps the parent key high word
-    ! and xors the stream index into the low word, then zeroes the counter; two
-    ! distinct indices give two distinct keys and non-overlapping sequences
-    ! (rng.md §4). Splitting does not advance the parent (intent(in)).
+    !> Derive an independent substream. The child keeps the parent key high word
+    !> and xors the stream index into the low word, then zeroes the counter; two
+    !> distinct indices give two distinct keys and non-overlapping sequences
+    !>. Splitting does not advance the parent (intent(in)).
     pure subroutine rng_split(parent, stream, child, status)
         type(rng_t),            intent(in)  :: parent
         integer(int64),         intent(in)  :: stream
@@ -124,10 +124,10 @@ contains
         call status_set(status, FORTNUM_OK, "")
     end subroutine rng_split
 
-    ! Next uniform 64-bit word. One Threefry call yields two words: the first is
-    ! returned, the second cached; the cached word is served on the next call
-    ! with no Threefry call (rng.md §6.1). The counter increments one block,
-    ! carrying low to high so a stream spans the full 128-bit counter space.
+    !> Next uniform 64-bit word. One Threefry call yields two words: the first is
+    !> returned, the second cached; the cached word is served on the next call
+    !> with no Threefry call. The counter increments one block,
+    !> carrying low to high so a stream spans the full 128-bit counter space.
     pure subroutine rng_next_u64(g, value)
         type(rng_t),    intent(inout) :: g
         integer(int64), intent(out)   :: value
@@ -150,9 +150,9 @@ contains
         if (g%counter(1) == 0_int64) g%counter(2) = g%counter(2) + 1_int64
     end subroutine rng_next_u64
 
-    ! Uniform real in [0, 1): keep the top 53 bits of a u64 and scale by 2**-53.
-    ! The high bits are the best bits of the output; the value is never 1
-    ! (rng.md §6.2).
+    !> Uniform real in [0, 1): keep the top 53 bits of a u64 and scale by 2**-53.
+    !> The high bits are the best bits of the output; the value is never 1
+    !>.
     pure subroutine rng_uniform(g, value)
         type(rng_t), intent(inout) :: g
         real(dp),    intent(out)   :: value
@@ -164,11 +164,11 @@ contains
         value = real(ishft(u, -11), dp)*INV_2_53
     end subroutine rng_uniform
 
-    ! Standard normal by Box-Muller: draw u1, u2; r = sqrt(-2 ln u1),
-    ! theta = 2 pi u2; return r cos theta, cache r sin theta (rng.md §6.3). u1 is
-    ! floored at a tiny positive value so the [0,1) lower endpoint never gives
-    ! +inf. No table and no rejection branch, so the determinism gate extends to
-    ! normals.
+    !> Standard normal by Box-Muller: draw u1, u2; r = sqrt(-2 ln u1),
+    !> theta = 2 pi u2; return r cos theta, cache r sin theta. u1 is
+    !> floored at a tiny positive value so the [0,1) lower endpoint never gives
+    !> +inf. No table and no rejection branch, so the determinism gate extends to
+    !> normals.
     pure subroutine rng_normal(g, value)
         type(rng_t), intent(inout) :: g
         real(dp),    intent(out)   :: value
@@ -191,8 +191,8 @@ contains
         g%have_spare = .true.
     end subroutine rng_normal
 
-    ! One SplitMix64 step: advance the state by the golden-ratio increment and
-    ! return the finalized mix of the new state (OOPSLA'14).
+    !> One SplitMix64 step: advance the state by the golden-ratio increment and
+    !> return the finalized mix of the new state (OOPSLA'14).
     pure subroutine splitmix64_next(state, z)
         integer(int64), intent(inout) :: state
         integer(int64), intent(out)   :: z
@@ -204,8 +204,8 @@ contains
         z = ieor(z, ishft(z, -31))
     end subroutine splitmix64_next
 
-    ! Threefry-2x64-20 block cipher: map (key, counter) to two output words.
-    ! Add/xor/rotate only; key injection every four rounds (SC'11).
+    !> Threefry-2x64-20 block cipher: map (key, counter) to two output words.
+    !> Add/xor/rotate only; key injection every four rounds (SC'11).
     pure subroutine rng_threefry2x64(key, counter, out)
         integer(int64), intent(in)  :: key(2)
         integer(int64), intent(in)  :: counter(2)
@@ -237,8 +237,8 @@ contains
         out(2) = x1
     end subroutine rng_threefry2x64
 
-    ! 64-bit left rotation by n in [0, 63]. Built from logical shifts so it is
-    ! defined independently of integer sign.
+    !> 64-bit left rotation by n in [0, 63]. Built from logical shifts so it is
+    !> defined independently of integer sign.
     pure function rotl64(x, n) result(r)
         integer(int64), intent(in) :: x
         integer,        intent(in) :: n

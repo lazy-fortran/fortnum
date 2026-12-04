@@ -1,4 +1,6 @@
-# API guide
+---
+title: Modules
+---
 
 This guide groups the supported public interfaces. Production module sources
 under `src/` define exact argument order, optional arguments, shapes, and
@@ -42,7 +44,7 @@ contract. They do not use mutable global error state.
 boundary value of the Dnestrovskii function on the finite real axis.
 `q_twice` is 5 or 7 (orders 5/2 and 7/2). `value` and `derivative` are
 complex real64, with the derivative taken with respect to `z`. Status is
-zero on success and one for an unsupported order or argument; failed outputs
+zero on success and one for an unsupported order or argument. Failed outputs
 are zero. The imaginary part is negative on the open negative axis.
 The definition and frequency sign follow Bornatici et al.,
 [Nucl. Fusion 23, 1153 (1983), Eqs. (2.3.68)–(2.3.71)](https://doi.org/10.1088/0029-5515/23/9/005).
@@ -55,7 +57,7 @@ part is set to zero for `z <= -700`. This is a real-axis interface, with no
 oblique-wave or complex-argument continuation. The committed 90-digit oracles
 cover the origin, resonance wing, interval boundaries and asymptotic tail.
 `tools/codegen/data/fit_dnestrovskii.py` reproduces coefficients and oracles
-with mpmath; it is not a production dependency.
+with mpmath. It is not a production dependency.
 
 
 `fortnum_special` re-exports the common special-function surface:
@@ -91,8 +93,8 @@ Domain modules expose additional products:
 - `fortnum_special_faddeeva`: \(w(z)=e^{-z^2}\operatorname{erfc}(-iz)\) and
   the Fried-Conte \(Z(\zeta)=i\sqrt\pi\,w(\zeta)\) on the whole complex
   plane, with \(Z'=-2(1+\zeta Z)\)
-- `fortnum_special_coulomb`: `coulomb_fg0`, `coulomb_c0_squared`, `coulomb_h`;
-  bounded real S-wave functions with rho derivatives, see [Coulomb guide](coulomb.md)
+- `fortnum_special_coulomb`: `coulomb_fg0`, `coulomb_c0_squared`, `coulomb_h`:
+  bounded real S-wave functions with rho derivatives, see [Coulomb functions](special-functions.html#coulomb-functions)
 - `fortnum_special_gamma`: argument and parameter JVPs plus gradients, and
   complex \(\psi(z)\), \(\psi'(z)\)
 - `fortnum_special_hypergeometric_1f1`: `1F1`, specialized `a=1`, and
@@ -115,7 +117,7 @@ Domain modules expose additional products:
 
 The `1F1` Taylor evaluator supports the large-order transition `b` near `z`,
 where the number of significant terms grows with `sqrt(abs(z))`. Its work
-budget grows from 5000 to at most 1000000 terms; success requires a bound on
+budget grows from 5000 to at most 1000000 terms. Success requires a bound on
 the remaining absolute tail, or an exactly terminating polynomial. Exhausting
 the budget returns `FORTNUM_CONVERGENCE_ERROR`. Callers must inspect status
 before using the returned partial sum. The specialized modified value is
@@ -150,13 +152,13 @@ Q_0(x)=\tfrac12\log\frac{x+1}{x-1},\qquad
 Invalid degrees or \(x\le1\) return NaN. Because \(Q_l\) is the minimal
 solution of the recurrence on \(x>1\), degrees with
 \((l+1)\operatorname{arccosh}x>1\) use the backward ratio continued fraction
-anchored at \(Q_0\); smaller degrees use the upward recurrence, whose
+anchored at \(Q_0\). Smaller degrees use the upward recurrence, whose
 amplification is modest there. Close to the cut both directions are nearly
 neutral and rounding grows like \(l^{3/2}\varepsilon\) (about \(3\times
 10^{-12}\) relative at \(l=2000\)).
 
 `spherical_harmonic(l,m,theta,phi)` uses the Condon-Shortley phase and the
-orthonormal convention of DLMF 14.30. The azimuth is periodic; the polar
+orthonormal convention of DLMF 14.30. The azimuth is periodic. The polar
 angle must satisfy \(0\le\theta\le\pi\). The angular derivative entry points
 are analytical and are intended away from the coordinate poles.
 
@@ -170,7 +172,7 @@ Y_{l_1}^{m_1}Y_{l_2}^{m_2}
 
 The implementation uses the two Wigner-3j symbols and the finite Racah sum
 from [DLMF 34.3](https://dlmf.nist.gov/34.3). Triangle, parity, and azimuthal
-selection rules return an exact zero; invalid degree/order indices return NaN.
+selection rules return an exact zero. Invalid degree/order indices return NaN.
 Logarithmic factorial scaling is intended for moderate degrees and avoids the
 pointwise Legendre evaluator, so products can be checked against an
 independent angular-quadrature oracle.
@@ -182,14 +184,14 @@ caller array `p(0:lmax,0:mmax)` with fully normalized functions
 \qquad \int_{-1}^{1}\bar P_l^m\bar P_k^m\,dx=\delta_{lk},
 \]
 with zeros for \(l<m\). Without the optional flag the Condon-Shortley phase
-is omitted; with `condon_shortley=.true.`,
+is omitted. With `condon_shortley=.true.`,
 \(Y_l^m=\bar P_l^m(\cos\theta)e^{im\phi}/\sqrt{2\pi}\) equals
 `spherical_harmonic`. The seed and degree recurrence follow Holmes and
 Featherstone (2002) on values carried with a separate binary exponent, so
 \(l_{\max}\) of several thousand neither overflows nor loses the
 underflowing diagonal seed. The tested sum-rule residual is below
 \(25\,l_{\max}\,\epsilon\) for \(l_{\max}=2000\). The routine allocates
-nothing; \(|x|>1\) yields NaN.
+nothing, and \(|x|>1\) yields NaN.
 
 `toroidal_p(n,m,x)` and `toroidal_q(n,m,x)` use degree \(n-\tfrac12\), not
 \(n+\tfrac12\), and return Hobson-normalized functions. They are therefore
@@ -199,7 +201,7 @@ or \(x\) is reported as NaN.
 
 `toroidal_q_sequence(nmax,x,q[,dq])` returns \(Q_{n-1/2}(x)\) for
 \(n=0..n_{\max}\) and every \(x>1\) (forward recurrence near the cut,
-Miller's backward recurrence on \(x^nQ_n\) elsewhere; no overflow for large
+Miller's backward recurrence on \(x^nQ_n\) elsewhere. No overflow for large
 \(x\)) and, optionally, \(dQ/dx\). `toroidal_q_log_split(nmax,x,p,r[,dpdx,drdx])`
 returns \(Q_{n-1/2}=L\,p_n+r_n\) with \(L=-\tfrac12\ln((x-1)/2)\),
 \(p_n=P_{n-1/2}(x)\) and \(r_n\) analytic at \(x=1\), for singular
@@ -215,7 +217,7 @@ The implementation follows
 [DLMF 14.10](https://dlmf.nist.gov/14.10) for recurrence and derivative
 relations, and [DLMF 14.19](https://dlmf.nist.gov/14.19) for the toroidal
 specialization. In particular, DLMF's Olver-normalized
-\(\boldsymbol{Q}_\nu^\mu\) is converted to Hobson \(Q_\nu^\mu\); the two must
+\(\boldsymbol{Q}_\nu^\mu\) is converted to Hobson \(Q_\nu^\mu\). The two must
 not be interchanged.
 
 The zero-order \(Q\) branch uses the DLMF zero-balanced continuation in
@@ -223,14 +225,14 @@ The zero-order \(Q\) branch uses the DLMF zero-balanced continuation in
 analytical derivative and the generated order recurrence. This avoids the raw
 hypergeometric series' near-cut nonconvergence. For half-integer degrees at
 ordinary torus aspect ratios, (P) is continued upward in degree and the
-recessive (Q) branch is continued with a scaled Miller backward recurrence;
+recessive (Q) branch is continued with a scaled Miller backward recurrence.
 the degree-80/order-4 values are checked against an independent 50-digit
 reference and the three-term recurrence. Very close to the cut, the
-zero-balanced direct branch remains the preferred path; a uniform asymptotic
+zero-balanced direct branch remains the preferred path. A uniform asymptotic
 envelope for arbitrarily large degree is still outside this API. The
 continued-fraction and uniform-asymptotic literature is
 [Gil, Segura, and Temme (2000)](https://ir.cwi.nl/pub/1181/1181D.pdf).
-The recurrence coefficients and series-term update are emitted by fortsym;
+The recurrence coefficients and series-term update are emitted by fortsym.
 the exact generator revisions and regeneration commands are recorded in the
 generated source banners.
 
@@ -238,7 +240,7 @@ generated source banners.
 
 `faddeeva_w(z)` and `plasma_dispersion_z(zeta)` are elemental and entire.
 \(Z(\zeta)=\pi^{-1/2}\int e^{-t^2}/(t-\zeta)\,dt\) for \(\operatorname{Im}\zeta>0\),
-so the same call is the Landau continuation for \(\operatorname{Im}\zeta\le0\);
+so the same call is the Landau continuation for \(\operatorname{Im}\zeta\le0\).
 \(Z(0)=i\sqrt\pi\). The algorithm is Gautschi's, with the Poppe-Wijers
 (TOMS 680) regions, at about \(10^{-14}\) relative accuracy. In the lower half
 plane \(2e^{-z^2}\) overflows to IEEE infinity once
@@ -252,7 +254,7 @@ and the Bernoulli series through \(B_{14}\). Poles \(z=0,-1,\dots\) return
 
 `call riccati_bessel(lmax, x, jhat, yhat)` fills `jhat(0:lmax)` and
 `yhat(0:lmax)` without allocation, with \(\hat j_0=\sin x\) and
-\(\hat y_0=-\cos x\). `yhat` uses the stable upward recurrence; for
+\(\hat y_0=-\cos x\). `yhat` uses the stable upward recurrence. For
 \(l_{\max}>x\), `jhat` uses Miller's backward recurrence normalized by the
 Wronskian \(\hat j_1\hat y_0-\hat j_0\hat y_1=1\). Invalid arguments fill both
 arrays with NaN.
@@ -272,7 +274,7 @@ arrays with NaN.
 `gauss_lobatto_legendre(n,x,w)` returns the \(n\ge2\) point
 Gauss-Lobatto-Legendre rule on \([-1,1]\): ascending nodes including
 \(\pm1\), the zeros of \(P_{n-1}'\) inside, and weights
-\(2/(n(n-1)P_{n-1}(x_i)^2)\). It is exact through degree \(2n-3\); nodes
+\(2/(n(n-1)P_{n-1}(x_i)^2)\). It is exact through degree \(2n-3\). Nodes
 are exactly antisymmetric and agree with a quad-precision reference to
 \(4\epsilon\) up to \(n=201\), and weights to \(8n\epsilon\) relative.
 The linear products of `gauss_legendre` apply to these weights.
@@ -338,7 +340,7 @@ replay the accepted subdivision stored in `integrate_result_t`.
 
 Initialize mutable scratch with `call fft_workspace_init(workspace, plan)` and
 pass it as the fourth argument to `fft_c2c`. This avoids per-transform scratch
-allocation for mixed-radix and Bluestein transforms. The plan remains read-only;
+allocation for mixed-radix and Bluestein transforms. The plan remains read-only.
 each concurrent transform needs a separate workspace. Reinitialize the workspace
 when the plan's transform or convolution length changes. Existing calls without
 scratch retain their behavior.
@@ -347,7 +349,7 @@ scratch retain their behavior.
 `fortnum_fourier` exports `fourier_derivative(n, d)`, the first-derivative
 collocation matrix of the trigonometric interpolant on `n` odd equispaced
 periodic nodes `theta_j = 2 pi (j - 1)/n`. The matrix is exactly antisymmetric
-with a zero diagonal and zero row sums; callers must reject even `n` before
+with a zero diagonal and zero row sums. Callers must reject even `n` before
 calling.
 `sign=-1` applies the unnormalized forward transform and `sign=+1` applies the
 unnormalized inverse transform. The JVP uses the same sign. The VJP uses the
@@ -357,7 +359,7 @@ sign and normalization conventions for the primal, JVP, and VJP.
 
 Length-eight complex transforms dispatch to a fixed production execution leaf
 shared by the analytical product and its autodiff benchmark candidate.
-That internal leaf lives in `fortnum_fft8_kernel`; callers should continue
+That internal leaf lives in `fortnum_fft8_kernel`. Callers should continue
 through `fortnum_fft`.
 
 ## Structured tensor products
@@ -370,21 +372,21 @@ full Kronecker matrix. Invalid factor shapes and vector or RHS dimensions
 return `FORTNUM_DOMAIN_ERROR` through `fortnum_status_t`.
 
 For OpenACC, `enter_data(status, n_rhs)` copies the factors and allocates
-persistent vector and optional multi-RHS workspaces; `exit_data(status)` ends
+persistent vector and optional multi-RHS workspaces. `exit_data(status)` ends
 that lifetime. `matvec_device` and `matmat_device` then apply the contractions
 inside a caller-owned OpenACC data region whose input and output arrays are
-present. This keeps factor and work arrays resident across repeated products;
+present. This keeps factor and work arrays resident across repeated products.
 the independent device test checks the results against the same dense oracle as
 the host path. OpenMP-target and CUDA Fortran backends remain separate roadmap
 items.
 
 `fortnum_toeplitz` provides `toeplitz_operator_t` for one-dimensional grid
-operators. Its first column and optional first row define the Toeplitz matrix;
+operators. Its first column and optional first row define the Toeplitz matrix.
 omitting the row gives the symmetric covariance case. Initialization caches a
 circulant embedding spectrum, and `matvec`/`matmat` use FFT products without
 forming the dense matrix. The FFT convention is unnormalized in both
 directions, so the operator applies the required inverse-transform scaling
-internally. The current implementation is host-resident; accelerator-resident
+internally. The current implementation is host-resident. Accelerator-resident
 FFT products remain a separate integration item.
 
 ## ODEs
@@ -431,9 +433,9 @@ Method modules expose:
 
 For implicit systems, extend `bdf_problem_t` with residual evaluation,
 shifted-Jacobian setup/action and an optional right preconditioner. Call
-`bdf_init`, then `bdf_integrate_to`; the caller owns `bdf_state_t`,
+`bdf_init`, then `bdf_integrate_to`. The caller owns `bdf_state_t`,
 `bdf_options_t` and `bdf_report_t`. The last accepted endpoint remains available
-on failure. The [BDF contract](design/ode.md#matrix-free-implicit-bdf-integration)
+on failure. The [BDF contract](https://github.com/lazy-fortran/fortnum/blob/main/docs/design/ode.md#matrix-free-implicit-bdf-integration)
 defines state-dependent mass derivatives, the BDF2 local error estimate,
 startup derivative setup, step limits, nonlinear forcing and failure reports.
 Fixed-step continuation retains the proposed step after endpoint clipping.
@@ -444,12 +446,12 @@ For autonomous `y' = f(y)`, extend `exprb_problem_t` with
 `evaluate(y,f,status)`, `linearize(y,status)` and Jacobian `apply(input,output)`.
 Evaluation must preserve the retained linearization. Use `exprb_init` and
 `exprb_integrate_to`, with caller-owned `exprb_options_t`, `exprb_state_t` and
-`exprb_report_t`. `options%method` selects `EXPRB32` (default) or `EXPRB_EULER`;
+`exprb_report_t`. `options%method` selects `EXPRB32` (default) or `EXPRB_EULER`.
 `rtol`, `atol`, step limits and `adaptive` control time stepping, while
 `options%phi` controls phi-action accuracy. Reports include function and
 Jacobian counts, Krylov dimensions and phi substeps. Make non-autonomous
 problems autonomous by appending time with derivative one, including its
-Jacobian column. See the [exponential contract](design/ode.md#autonomous-exponential-rosenbrock-integration)
+Jacobian column. See the [exponential contract](https://github.com/lazy-fortran/fortnum/blob/main/docs/design/ode.md#autonomous-exponential-rosenbrock-integration)
 for formulas, error semantics and failure behavior.
 
 First-order products in `fortnum_ode`:
@@ -464,7 +466,7 @@ First-order products in `fortnum_ode`:
 - `ode_implicit_stage_vjp`
 
 The adaptive trace is inactive. Callers provide RHS JVP or transpose actions.
-See [design/ode.md](design/ode.md) for continuous and discrete semantics.
+See [design/ode.md](https://github.com/lazy-fortran/fortnum/blob/main/docs/design/ode.md) for continuous and discrete semantics.
 
 ## Roots
 
@@ -478,7 +480,7 @@ See [design/ode.md](design/ode.md) for continuous and discrete semantics.
 
 Brent's method combines secant and inverse-quadratic interpolation with a
 bracket-preserving bisection fallback. Its regression tests bound iteration
-work on linear and smooth nonlinear residuals as well as checking root accuracy;
+work on linear and smooth nonlinear residuals as well as checking root accuracy.
 falling back to bisection on every step is a performance defect.
 
 The generic implicit products accept caller callbacks for residual products.
@@ -504,9 +506,9 @@ They differentiate the residual equation at the converged root.
 `fortnum_homotopy` finds all isolated solutions of square polynomial systems
 with coefficients as homotopy parameters: `poly_system_t` with
 `poly_system_init`, `poly_system_add_term`, `poly_system_finalize` and
-`poly_system_eval`; `homotopy_plant`, `homotopy_monodromy`, `homotopy_move`
+`poly_system_eval`. `homotopy_plant`, `homotopy_monodromy`, `homotopy_move`
 and `homotopy_track` with `homotopy_options_t` and `homotopy_stats_t`. See
-[homotopy.md](homotopy.md).
+[Roots](roots.html#polynomial-systems).
 
 ## Linear algebra
 
@@ -536,7 +538,7 @@ They never form an inverse for the derivative of a solve.
 and semantics of reference BLAS `DGEMM` and `ZGEMM`. They run on register-tile
 kernels that fortgen emits in assembly (AVX2 with FMA, AVX-512, NEON, the
 AMX matrix coprocessor of Apple M1 to M3, and WebAssembly SIMD128 for browsers,
-including Safari on the iPad); the kernel for the running CPU is
+including Safari on the iPad). The kernel for the running CPU is
 chosen at the first call, and `fortnum_blas_tile(mr, nr, isa)` reports it.
 `FORTNUM_BLAS_ISA=avx2` selects the AVX2 kernel on a CPU that also has
 AVX-512, `FORTNUM_BLAS_ISA=neon` the NEON kernel on an Apple CPU with AMX. A CPU with none of these
@@ -556,12 +558,12 @@ reference arguments followed by a caller-provided `real(dp)` workspace
 `fortnum_ztrsm_lwork` return the size needed for up to `threads` OpenMP threads
 (default: as many as a call outside a parallel region may use). The sizes do not
 decrease when a dimension or the thread count grows, so one workspace sized for
-the largest call serves every smaller one; with less workspace than its threads
+the largest call serves every smaller one. With less workspace than its threads
 need, a call uses fewer threads.
 
 `tools/wasm/test_wasm.sh` builds fortnum and its test suite for WebAssembly
 with LFortran and emscripten and runs the tests under node (see
-[building](building.md#webassembly)).
+[building](../developer/building.html#webassembly)).
 
 ### Native LAPACK
 
@@ -578,7 +580,7 @@ communication, as LAPACK xLACN2). `fortnum_lapack_band_chol` provides the band
 Cholesky `fortnum_dpbtrf`, `fortnum_dpbtrs` and `fortnum_dpbsv` in LAPACK band
 storage. `fortnum_lapack_ldlt` provides the
 Bunch-Kaufman factorization `fortnum_dsytf2`, the panel `fortnum_dlasyf`,
-`fortnum_dsytrf` and `fortnum_dsytrs` with the pivot encoding of LAPACK;
+`fortnum_dsytrf` and `fortnum_dsytrs` with the pivot encoding of LAPACK.
 `fortnum_lapack_refine` the norms `dlange`/`zlange`, the condition estimates
 `dgecon`/`zgecon`, refinement with error bounds `dgerfs` and `dsyrfs`, the
 equilibration `dgeequ`/`dlaqge` and the expert driver `dgesvx`.
@@ -619,14 +621,14 @@ routines follow (issue 167).
 
 The library `fortnum_lapack77` provides these BLAS and LAPACK routines under
 their standard names (`dgemm`, `dgesv`, `dgeev`, ...), so that code calling
-them links fortnum in place of a system BLAS and LAPACK; in a WebAssembly
+them links fortnum in place of a system BLAS and LAPACK. In a WebAssembly
 build it is the only BLAS and LAPACK.
 
 `fortnum_cholesky` provides a reusable positive-definite factorization with
 vector and matrix solves and a log-determinant operation.
 
 `fortnum_krylov` provides matrix-free Krylov products. The caller supplies a
-stateless matrix-vector procedure; `real_conjugate_gradient_operator` solves
+stateless matrix-vector procedure. `real_conjugate_gradient_operator` solves
 real symmetric positive-definite systems with an optional preconditioner and
 reports iterations plus the true residual of the returned iterate.
 `real_conjugate_gradient` is the same solver for an operator that carries state:
@@ -644,16 +646,16 @@ device-resident callbacks are planned consumers of these contracts.
 `real_gmres_operator` uses classical Gram--Schmidt with one reorthogonalization.
 `complex_fgmres_operator` (right-preconditioned, flexible) accepts an optional
 `global_sum` procedure (`complex_global_sum_t`) that sums partial results over
-processes sharing a distributed vector, for example an MPI allreduce; all its
+processes sharing a distributed vector, for example an MPI allreduce. All its
 norms and inner products pass through it, so each process holds only its part.
 
 `real_minres` is preconditioned MINRES (Paige--Saunders) for a symmetric,
 possibly indefinite or singular operator object, with an optional SPD
-preconditioner object M ~ A^{-1}; `real_minres_operator` is the
+preconditioner object M ~ A^{-1}. `real_minres_operator` is the
 procedure-argument form and runs the same core. The solution is the initial
 guess. Convergence is `|b - A x| <= tolerance |b|` (relative to the
 right-hand side, without the `max(|b|, 1)` floor of CG and GMRES, as inexact
-Newton inner solves need); the residual is carried by the Liu--Roosta
+Newton inner solves need). The residual is carried by the Liu--Roosta
 recurrence and `residual_norm` is the explicit residual of the returned
 solution (`KRYLOV_STAGNATION` if the recurrence met the tolerance and the
 explicit residual does not). The M-norm of the residual does not increase.
@@ -695,30 +697,30 @@ call phi_action(operator, tau, vectors, result, info, controls, report)
 `result(n)` is `sum_k phi_k(tau*A)*vectors(:,k)`, with `phi_0(z)=exp(z)`
 and `phi_k(0)=1/k!`. The first input column always corresponds to order
 zero regardless of its actual lower bound. `tau` may be negative or zero.
-The operator may be singular. `controls` and `report` are optional; no
+The operator may be singular. `controls` and `report` are optional. No
 solver state is global. The inputs must be finite, with `n>=1` and at
 least one column. Strided input sections are supported.
 
 `phi_options_t` defaults to `rtol=1e-12`, `atol=0`,
 `min_dimension=8`, `max_dimension=64`, `max_steps=10000`, and
 `max_rejections=100`. Tolerances must be nonnegative, with at least one
-positive; dimensions must satisfy `1<=min_dimension<=max_dimension`.
+positive. Dimensions must satisfy `1<=min_dimension<=max_dimension`.
 `max_steps` is a positive accepted-substep budget and `max_rejections`
 is a nonnegative rejection budget for the entire call.
 
 `phi_report_t` records `matvecs`, `max_dimension`, accepted `substeps`,
 `rejections`, the sum of local `estimated_error` values, and
 `reached_fraction` of the augmented exponential interval `[0,1]`.
-`PHI_OK` means the complete action was evaluated; `PHI_INVALID_ARGUMENT`
-means invalid shapes or controls; `PHI_NO_CONVERGENCE` means budget or
-step-resolution exhaustion; `PHI_NONFINITE` means a nonfinite operator,
-norm, exponential, or result. Every failure zeros `result`; a partial
+`PHI_OK` means the complete action was evaluated. `PHI_INVALID_ARGUMENT`
+means invalid shapes or controls. `PHI_NO_CONVERGENCE` means budget or
+step-resolution exhaustion. `PHI_NONFINITE` means a nonfinite operator,
+norm, exponential, or result. Every failure zeros `result`. A partial
 result must not be used by a time stepper. The operator's own state may
 be updated by `apply`.
 
 The tolerances bound local defect estimates relative to input and candidate
 norms, rather than certifying the final answer. See the
-[phi-action design](design/ode.md#matrix-free-phi-function-actions) for
+[phi-action design](https://github.com/lazy-fortran/fortnum/blob/main/docs/design/ode.md#matrix-free-phi-function-actions) for
 normalization, error-estimate limits and the explicit-equation restriction.
 
 `fortnum_parallel_vector` provides the OpenMP vector kernels behind the real
@@ -728,7 +730,7 @@ sum fixed 8192-element chunks and combine the chunk partials in order, so
 results are bitwise identical at any thread count and with or without OpenMP.
 `parallel_vector_set_fast(.true.)`, or the optional `fast` argument of `_dot`
 and `_norm2`, selects an OpenMP `reduction(+)` that is faster to combine but
-only reproducible to roundoff. The CMake OpenMP option (on by default; see the README) and the fpm
+only reproducible to roundoff. The CMake OpenMP option (on by default, see [Building](../developer/building.html)) and the fpm
 `openmp` dependency enable the threading.
 
 `fortnum_symmetric_eigen` provides real symmetric eigensolvers.
@@ -736,9 +738,9 @@ only reproducible to roundoff. The CMake OpenMP option (on by default; see the R
 a dense matrix by Householder tridiagonalization and implicit QL.
 `block_lanczos_lowest` returns the lowest eigenpairs of a matrix-free symmetric
 operator (the `fortnum_krylov` callback contract) by block Lanczos with full
-reorthogonalization and Rayleigh--Ritz; the block size bounds the eigenvalue
+reorthogonalization and Rayleigh--Ritz. The block size bounds the eigenvalue
 multiplicity it resolves. Reported residual norms are recomputed from operator
-images, so each Ritz value lies within its residual of an eigenvalue; that the
+images, so each Ritz value lies within its residual of an eigenvalue. That the
 values are the lowest is a candidate claim without a separate gap argument.
 
 `fortnum_bvls` provides `bounded_least_squares`: dense bounded-variable least
@@ -746,7 +748,7 @@ squares `min ||A x - b||^2 + lambda^2 ||D (x - x_ref)||^2` subject to
 `lower <= x <= upper` (infinite bounds allowed) and optional equality rows
 `C x = d`, by a primal active-set method with null-space elimination of `C`.
 The status `info` is `BVLS_OK`, `BVLS_MAX_ITERATIONS` (last feasible iterate),
-`BVLS_INFEASIBLE` or `BVLS_INVALID_ARGUMENT`; `active` reports -1/0/+1 for
+`BVLS_INFEASIBLE` or `BVLS_INVALID_ARGUMENT`. `active` reports -1/0/+1 for
 lower/free/upper. Rank-deficient free subproblems get the minimum-norm
 solution (`rcond` cutoff). `fortnum_gsvd` provides `generalized_svd`, a
 fortnum DGGSVD3 wrapper returning `A = U C X^T`,
@@ -756,7 +758,7 @@ status codes above.
 `fortnum_cholesky` provides `cholesky_factorization_t` and the corresponding
 `cholesky_factorize`, `cholesky_solve_vector`, `cholesky_solve_matrix`,
 `cholesky_solve_lower_matrix`, and `cholesky_log_determinant` procedures.
-Factorization and solve failures are returned through `fortnum_status_t`; the
+Factorization and solve failures are returned through `fortnum_status_t`. The
 lower-triangular solve is exposed separately for covariance and posterior
 calculations that need `L^-1 b` without a second triangular solve.
 
@@ -782,7 +784,7 @@ barycentric interpolation formula (weights scaled to \(\max|bw|=1\)), and
 status)` and `cubic_spline_eval(sp, xq, value, deriv)`: interpolating cubic
 splines with not-a-knot end conditions for several value columns `y(n, :)` on
 one strictly increasing node set (n >= 4). Cubic polynomials are reproduced
-exactly; `status` is 1 for fewer than four nodes, 2 for nodes that do not
+exactly. `status` is 1 for fewer than four nodes, 2 for nodes that do not
 increase and 3 for a shape mismatch.
 
 `fortnum_periodize` exports `periodize_points(x, x_mid, a, w, xs, ws, dws)`
@@ -790,7 +792,7 @@ and `smooth_step(t, s, ds)`: the periodic continuation of functions from a
 window of period \(L=2(a+w)\) around `x_mid`, unchanged on the core
 \(|x-x_{mid}|\le a\) and blended into the neighbouring periods across bands of
 width `w` with the C-infinity step \(s(t)=\exp(-2\pi e^{-\sqrt2/t}/(1-t))\). The
-continuation at `x` is `sum(ws*f(xs))` over three points; `dws` gives its
+continuation at `x` is `sum(ws*f(xs))` over three points. `dws` gives its
 derivative together with \(f'\) at the same points.
 
 `fortnum_bspline` exports:
@@ -805,7 +807,7 @@ derivative together with \(f'\) at the same points.
 
 `fortnum_bspline_lsq` exports `bspline_1d_lsq_cgls`. It fits sampled values to
 the existing `bspline_workspace_t` with matrix-free CGLS, returning a status,
-iteration count, and residual norm. The basis is cached once per fit; normal
+iteration count, and residual norm. The basis is cached once per fit. Normal
 equations are not formed. Tensor-product fitting and direct interpolation are
 not part of this API.
 
@@ -833,7 +835,7 @@ distribution-level estimators in the caller when needed.
 `fortnum_sobol` provides caller-owned low-discrepancy state through `sobol_t`.
 Use `sobol_initialize`, `sobol_next`, `sobol_skip`, and `sobol_fill` to emit
 reproducible points in the unit cube. The implementation supports dimensions
-through `SOBOL_MAX_DIMENSION`; `SOBOL_TABULATED_DIMENSION` identifies the
+through `SOBOL_MAX_DIMENSION`. `SOBOL_TABULATED_DIMENSION` identifies the
 dimensions using the published Joe--Kuo initial direction values.
 
 ## Verified computing
@@ -842,7 +844,7 @@ The verified modules return enclosures: every result contains the exact real
 or complex result for all inputs in the argument enclosures. They use only
 correctly rounded IEEE operations with outward rounding by the successor
 formula, so no rounding-mode change and no libm accuracy claim enters. The
-[verified design](design/verified.md) states the semantics, trust
+[verified design](https://github.com/lazy-fortran/fortnum/blob/main/docs/design/verified.md) states the semantics, trust
 assumptions, and error models.
 
 | Module | Surface |
@@ -869,16 +871,16 @@ as exact real endpoints. The callback receives the whole cell and an outward
 enclosure of its mathematical midpoint, then returns an interval integrand value,
 a nonnegative interval bounding the magnitude of its second derivative throughout
 that cell, and success status. Each cell must have an absolutely continuous first
-derivative and an essentially bounded second derivative; place nonsmooth knots
+derivative and an essentially bounded second derivative. Place nonsmooth knots
 among the edges. The integral packet includes midpoint remainders and evaluation,
 geometry, weighting and accumulation rounding. Nonuniform cells are supported.
 The batch companion accepts an output interval array and a callback returning
 matching value/curvature arrays, sharing integrand work across components.
-Its scratch arrays exist once per call; neither interface allocates within
+Its scratch arrays exist once per call. Neither interface allocates within
 the cell loop or chooses a hidden tolerance/refinement schedule. Invalid inputs,
 callback failure or nonfinite results return `ok=.false.` and an empty packet.
 The caller owns the truth of its value/derivative bounds, refinement, improper
-tails and root-bracket schedules. See [the verified design](design/verified.md).
+tails and root-bracket schedules. See [the verified design](https://github.com/lazy-fortran/fortnum/blob/main/docs/design/verified.md).
 
 The ODE residual certificate checks an untrusted stored trace: strictly
 increasing binary64 nodes, values and slopes define an exact C1 cubic Hermite
@@ -886,9 +888,9 @@ reconstruction. Each cell's residual `p'/h - f(p)` is bounded over the whole
 cell by interval Bernstein controls, and the Euclidean error radius is
 accumulated with the caller's bound `mu` on the logarithmic 2-norm
 (`mu <= 0`: amplification 1). Complex states use the real/imaginary split.
-Callers supply scratch; the cell loop does not allocate. Failures return a
+Callers supply scratch. The cell loop does not allocate. Failures return a
 nonzero `fortnum_status_t` and infinite radii. See
-[the verified design](design/verified.md).
+[the verified design](https://github.com/lazy-fortran/fortnum/blob/main/docs/design/verified.md).
 
 The interval and ball modules also export the runtime interface that
 `fortsym`-emitted rigorous kernels call: `ipoint`, `ienclose`, `iadd`,
@@ -952,7 +954,7 @@ so the choice is per operator rather than per library.
 locks. `fortnum_precision_vector` owns independently typed compressed storage
 and fp32/fp64 loads. `fortnum_refinement` supplies the original-operator fp64
 defect-correction controller with a selectable inner correction callback.
-See [precision APIs](precision.md) for arguments, failure statuses and limits.
+See [precision APIs](precision.html) for arguments, failure statuses and limits.
 
 ### Verified vector reductions
 
@@ -967,23 +969,23 @@ uninformative bounds. The weighted enclosure has a nonnegative lower endpoint
 for valid inputs.
 
 These O(n) operations use no allocated workspace or mutable rounding-mode
-state. Large vectors use OpenMP with outward-rounded interval combination;
+state. Large vectors use OpenMP with outward-rounded interval combination.
 thread count may change enclosure width while preserving containment. They
-inherit the IEEE/compiler assumptions in [verified computing](design/verified.md).
+inherit the IEEE/compiler assumptions in [verified computing](https://github.com/lazy-fortran/fortnum/blob/main/docs/design/verified.md).
 
 ## Matrix-free eigenproblems
 
 `fortnum_eigen` exports real/complex FP32/FP64 `krylov_schur`, `lanczos`,
 `eigen_bounds` and `inertia_count`. `fortnum_eigen_types` owns options, counters
 and statuses. The dense Rayleigh-Ritz steps use fortnum's ZGEES, ZTREXC,
-ZTREVC and ZHEEV; in FP32 `fortnum_eigen_dense_sp` computes them in FP64 and
+ZTREVC and ZHEEV. In FP32 `fortnum_eigen_dense_sp` computes them in FP64 and
 rounds the result. Standard and SPD generalized pencils support supplied solves,
 shift-invert and matrix-free JVP actions, with original-pencil residual checks.
 Stopping uses the normwise backward error
 `||Kx-lambda Mx|| <= tolerance*(k_scale+abs(lambda)*m_scale)*||x||`.
 `eigen_options_t%operator_scale` and `%mass_scale` optionally supply norm
-bounds; zero selects observed matrix-free norm estimates.
-See [eigenproblem contracts](eigen.md) for callbacks, scale estimation, soft locking, conditional
+bounds. Zero selects observed matrix-free norm estimates.
+See [eigenproblem contracts](eigenproblems.html) for callbacks, scale estimation, soft locking, conditional
 bounds, memory, precision and failure semantics.
 
 ## Context-carrying callbacks
@@ -1027,7 +1029,7 @@ call bfgs_minimize(objective, x, context, result, options)
 `objective` matches the public `fortnum_ad_interfaces::grad_fn` callback:
 `objective(n,x,f,g,context,status)`, with scalar value `f`, gradient `g(n)`,
 caller-owned `class(*)` context, and `fortnum_ad_status_t` status. Supply a
-consistent value and gradient; nonsmooth or failed derivative status is rejected.
+consistent value and gradient. Nonsmooth or failed derivative status is rejected.
 
 The dense BFGS inverse metric starts at identity and uses Armijo backtracking.
 Storage is quadratic in the number of variables. Defaults are 500 iterations,
@@ -1046,7 +1048,7 @@ nonfinite values is a rejected trial: the step contracts within the same finite
 trial budget. Other callback failures and nonsmooth derivative status terminate
 immediately with `FORTNUM_DOMAIN_ERROR`. Exhausted iterations, exhausted line
 search, a nonfinite search direction, or step stagnation return
-`FORTNUM_CONVERGENCE_ERROR`; the message identifies the cause. A rejected trial
+`FORTNUM_CONVERGENCE_ERROR`. The message identifies the cause. A rejected trial
 does not replace the last accepted point, value or gradient norm.
 With zero iterations an initially stationary point can still converge.
 No valid callback value is available on an initial failure, so value and gradient
@@ -1063,7 +1065,7 @@ call newton_mr_solve(problem, x, options, report)
 ```
 
 The problem extends `newton_mr_problem_t` (itself a `real_linear_operator_t`)
-and implements `evaluate(x, f, g, status)`; `linearize(x, status)` (default:
+and implements `evaluate(x, f, g, status)`. `linearize(x, status)` (default:
 nothing) prepares the Hessian action `apply` at x and the SPD preconditioner
 `precondition(r, z, status)` (default: identity). Each iteration solves
 `H d = -g` by `real_minres` to the forcing `eta = min(forcing_max,
@@ -1073,21 +1075,21 @@ absolute_tolerance)`.
 
 The default merit `NEWTON_MR_MERIT_OBJECTIVE` is Newton-MR of Liu and Roosta
 (2022): with `npc_exit` (default on) a nonpositive-curvature MINRES exit gives
-the direction, which is tracked forward while the Armijo rule holds; a
+the direction, which is tracked forward while the Armijo rule holds. A
 solution direction backtracks from one. Inside the roundoff band of f the
 trapezoidal change `(g(x) + g(x + s)).s/2` ranks the step.
 `NEWTON_MR_MERIT_GRADIENT` is for stationary points that are not minimizers
 (saddle points of a Lagrangian): the merit is `g^T M g / 2` with the
 preconditioner of the current linearization held fixed across the line
 search, whose slope `(H d)^T M g` is negative for every MINRES iterate
-without a curvature condition; the curvature exit is not used.
+without a curvature condition. The curvature exit is not used.
 
 `report` gives the status (`NEWTON_MR_OK`, `_MAX_ITERATIONS`, `_BREAKDOWN`,
 `_LINE_SEARCH`, `_EVALUATION`, `_INVALID_ARGUMENT`), Newton and MINRES
 iteration counts, the largest MINRES count, curvature steps, backtracks,
 evaluations, the last objective and gradient norms, and wall seconds of
 linearization, MINRES and evaluation. A MINRES iterate at its cap or after
-stagnation is used as an inexact step; a failed trial evaluation is a
+stagnation is used as an inexact step. A failed trial evaluation is a
 rejected trial.
 
 ## Gram and positive semidefinite factors
@@ -1102,7 +1104,7 @@ call workspace%factor(w, b, status)
 The caller supplies a finite matrix `w(n,m)` and preallocates `b(n,n)`, where
 `n>=1` and `m>=0`. The result is lower triangular and satisfies
 `matmul(b,transpose(b)) = matmul(w,transpose(w))` to floating-point accuracy.
-Rank-deficient inputs are supported; `m=0` produces a zero factor.
+Rank-deficient inputs are supported. `m=0` produces a zero factor.
 QR factorization of `transpose(w)` avoids forming the Gram matrix or adding
 diagonal jitter. The workspace retains its matrix, Householder coefficients
 and LAPACK work array while the shape is unchanged. Use a separate workspace
@@ -1117,20 +1119,20 @@ call psd_factor(a, b, status, rank, backward_error)
 The caller supplies a finite, nonempty square matrix `a` and preallocates a
 matching `b`. LAPACK Cholesky factorization with complete pivoting and zero
 pivot tolerance retains positive pivots across different scales. The optional
-`rank` counts accepted positive pivots; rounding a rank-deficient matrix can
+`rank` counts accepted positive pivots. Rounding a rank-deficient matrix can
 leave additional small positive pivots. Restoring the original row order means
 that the returned factor need not be triangular.
 
 Symmetry and reconstruction must satisfy the relative maximum-entry bound
 `128*n*epsilon(1.0_dp)`. The optional `backward_error` is
-`maxval(abs(matmul(b,transpose(b))-a))/maxval(abs(a))`; its calculation scales
+`maxval(abs(matmul(b,transpose(b))-a))/maxval(abs(a))`. Its calculation scales
 the factors to avoid squaring extreme magnitudes. A zero matrix returns zero
 rank and error. Rank-deficient LAPACK termination succeeds only if the
 reconstruction check passes. Thus success establishes a positive semidefinite
 approximation within that bound, rather than exact positive semidefiniteness
 of the input. The routine introduces neither jitter nor eigenvalue clipping.
 
-Invalid data or failed reconstruction returns `FORTNUM_DOMAIN_ERROR`; a LAPACK
+Invalid data or failed reconstruction returns `FORTNUM_DOMAIN_ERROR`. A LAPACK
 error returns `FORTNUM_CONVERGENCE_ERROR`. Failure leaves `b` and `rank` zero.
 The backward error remains `huge` unless reconstruction was measured, in which
 case that measurement is returned.
@@ -1138,7 +1140,7 @@ case that measurement is returned.
 
 When scalar objective differences lose resolution near a candidate minimum,
 `stationary_refine(objective, x, context, result, options)` can refine its gradient
-root using the same callback. This is a separate opt-in local operation; BFGS
+root using the same callback. This is a separate opt-in local operation, and BFGS
 never invokes it automatically. Both objective and gradient must remain consistent
 and finite. Absolute Euclidean gradient tolerance applies to the objective as
 supplied, including any normalization.
@@ -1156,7 +1158,7 @@ curvature check, not a proof of convexity.
 Both the predicted Newton step and the returned step must fit within
 `relative_radius*(1+norm2(x))`. A trial replaces `x` only if its Euclidean gradient
 norm strictly decreases and its curvature passes the same checks. A root solver
-iteration-limit status can therefore supply a useful accepted step; success still
+iteration-limit status can therefore supply a useful accepted step. Success still
 requires the caller's explicit gradient tolerance and positive curvature. Zero or
 unresolvable steps alone never establish convergence.
 
@@ -1164,11 +1166,11 @@ unresolvable steps alone never establish convergence.
 `function_calls` (all joint callback evaluations, including failed probes),
 `initial_gradient_norm`, last accepted `gradient_norm` and `value`,
 `last_root_status`, `last_step_norm`, `curvature_valid`, `hessian_difference`,
-and `minimum_eigenvalue`. Curvature diagnostics describe the most recent check;
+and `minimum_eigenvalue`. Curvature diagnostics describe the most recent check.
 the point, value and gradient describe the last accepted iterate. Rejected trials
 leave that iterate unchanged. Invalid inputs and nonfinite callbacks return a
-domain error; explicit callback failures preserve their status code. Unsafe
+domain error. Explicit callback failures preserve their status code. Unsafe
 curvature, nonlocal steps, nondecreasing trials and exhausted step budgets return
 a convergence error. No global minimum, likelihood model or uncertainty
-calculation is implied. Dense storage is quadratic in the variable count; each
+calculation is implied. Dense storage is quadratic in the variable count. Each
 two-resolution Hessian costs four gradient calls per variable.

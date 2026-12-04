@@ -595,7 +595,7 @@ endforeach()
 add_test(NAME module_visibility_audit
     COMMAND python3 ${PROJECT_SOURCE_DIR}/scripts/audit_modules.py
         --src ${PROJECT_SOURCE_DIR}/src
-        --api ${PROJECT_SOURCE_DIR}/docs/api.md)
+        --api ${PROJECT_SOURCE_DIR}/docs/site/user/modules.md)
 
 add_test(NAME nightly_triage_guards
     COMMAND python3 ${PROJECT_SOURCE_DIR}/scripts/test_nightly_triage.py)

@@ -1,6 +1,6 @@
-# libneo primal migration
-
-Status: current mapping guide.
+---
+title: Migrating from libneo
+---
 
 Replace external-backend and math-kit calls with the public `fortnum` modules
 below. Compare numerical conventions before changing a call site.
@@ -139,4 +139,4 @@ For each migrated call site:
 3. cover boundary and failure cases
 4. benchmark the complete downstream workload
 5. migrate derivative products separately with
-   [migration_libneo_ad.md](migration_libneo_ad.md)
+   [migration_libneo_ad.md](libneo-derivatives.html)

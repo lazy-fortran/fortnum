@@ -1,11 +1,13 @@
-# Building fortnum
+---
+title: Building
+---
 
 ## Requirements
 
-- a Fortran 2018 compiler (gfortran, ifx; `nvfortran` for OpenMP GPU builds)
+- a Fortran 2018 compiler (gfortran or ifx, `nvfortran` for OpenMP GPU builds)
 - CMake 3.22 or newer, or fpm
 
-CMake fetches the [fortgen](https://github.com/lazy-fortran/fortgen) runtime;
+CMake fetches the [fortgen](https://github.com/lazy-fortran/fortgen) runtime.
 fpm takes it from `fpm.toml`.
 
 ## CMake
@@ -33,7 +35,7 @@ another CMake project, its tests are not part of that build, and fortnum leaves
 the consumer's `BUILD_TESTING` and CTest setup alone. To run them there, pass
 `-DFORTNUM_BUILD_TESTING=ON` and call `include(CTest)` in the consumer.
 
-Selecting an unavailable GPU backend fails configuration; GPU execution never
+Selecting an unavailable GPU backend fails configuration, and GPU execution never
 falls back silently to the host. OpenMP GPU builds currently require the NVIDIA
 HPC SDK `nvfortran` compiler.
 
@@ -49,17 +51,17 @@ selection and always builds everything.
 ## WebAssembly
 
 fortnum and its test suite build for WebAssembly (wasm32) with LFortran and
-emscripten through the CMake toolchain file `tools/wasm/emscripten-lfortran.cmake`;
+emscripten through the CMake toolchain file `tools/wasm/emscripten-lfortran.cmake`.
 `tools/wasm/test_wasm.sh [BUILD_DIR] [CTEST_ARGUMENT ...]` configures, builds and
 runs the tests under node. It needs LFortran built with `WITH_TARGET_WASM`
 (`LFORTRAN`, default `lfortran` on `PATH`), the emscripten SDK (`EMSDK_PATH`) and
-node (`NODE`). LFortran's `main` lacks fixes this needs; the
+node (`NODE`). LFortran's `main` lacks fixes this needs. The
 [lazy-fortran fork](https://github.com/lazy-fortran/lfortran) carries them and
 lists them in its `FORK.md`.
 With `-DFORTNUM_WASM_ENVIRONMENT=shell` or `web` the test programs are single
 files with the oracle data embedded, for a JavaScript shell such as
 JavaScriptCore's `jsc` or for a browser page. WebAssembly has no OpenMP runtime
-and runs on one thread; the OpenMP tests link the serial runtime functions of
+and runs on one thread. The OpenMP tests link the serial runtime functions of
 `tools/wasm/omp_serial.c`.
 
 ## fpm
@@ -73,7 +75,7 @@ The runner (Python 3.11 or newer) passes the reference-data files listed under
 `[extra.fo.test-args]` in `fpm.toml` to the tests that need them.
 
 The contributor workflow, including the `fo` tool that runs static checks,
-builds and tests, is described in [CONTRIBUTING.md](../CONTRIBUTING.md).
+builds and tests, is described in [CONTRIBUTING.md](https://github.com/lazy-fortran/fortnum/blob/main/CONTRIBUTING.md).
 
 ## Generated kernels
 

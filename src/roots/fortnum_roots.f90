@@ -124,16 +124,16 @@ module fortnum_roots
 
 contains
 
-    ! Bisection on [a, b] with the Illinois modification.
-    !
-    ! Requires f(a)*f(b) < 0 (strict sign change).  Returns the root in x
-    ! and sets status on failure.  xtol and ftol are optional convergence
-    ! thresholds (default 4*eps in x, 0 in f so the interval criterion
-    ! drives convergence).  max_iter defaults to 200.
-    !
-    ! Illinois modification (Ford 1979): when the same endpoint is retained
-    ! twice in a row, halve its function value.  This gives superlinear
-    ! convergence without inverse quadratic steps, simplifying the IFT path.
+    !> Bisection on [a, b] with the Illinois modification.
+    !>
+    !> Requires f(a)*f(b) < 0 (strict sign change). Returns the root in x
+    !> and sets status on failure. xtol and ftol are optional convergence
+    !> thresholds (default 4*eps in x, 0 in f so the interval criterion
+    !> drives convergence). max_iter defaults to 200.
+    !>
+    !> Illinois modification (Ford 1979): when the same endpoint is retained
+    !> twice in a row, halve its function value. This gives superlinear
+    !> convergence without inverse quadratic steps, simplifying the IFT path.
     subroutine root_bisect_object(f, a, b, x, status, xtol, ftol, max_iter)
         class(scalar_root_function_t), intent(in) :: f
         real(dp),               intent(in) :: a, b
@@ -235,20 +235,20 @@ contains
             max_iter)
     end subroutine root_bisect_procedure
 
-    ! Newton-Raphson with bisection guard.
-    !
-    ! Requires an initial bracket [a, b] with f(a)*f(b) < 0.  Each step
-    ! attempts a Newton update from the current best point; if the Newton
-    ! step leaves [a, b], falls back to bisection for that step.  x0 is the
-    ! starting point (should lie in [a, b]).  Returns the root in x.
-    !
-    ! Derivative policy: implicit_rule.  The iteration itself is inactive;
-    ! the IFT gives dx/dp = -f_p/f_x at the converged root (issue #40).
-    !
-    ! Near-multiple-root guard: if |f'(x)| < deriv_floor (default 1e-14)
-    ! at any Newton step, the derivative is treated as zero and bisection
-    ! takes over for that step.  At the final root, |f'(x)| < deriv_floor
-    ! is reported as a FORTNUM_DOMAIN_ERROR (near-multiple root warning).
+    !> Newton-Raphson with bisection guard.
+    !>
+    !> Requires an initial bracket [a, b] with f(a)*f(b) < 0. Each step
+    !> attempts a Newton update from the current best point; if the Newton
+    !> step leaves [a, b], falls back to bisection for that step. x0 is the
+    !> starting point (should lie in [a, b]). Returns the root in x.
+    !>
+    !> Derivative policy: implicit differentiation. The iteration itself is inactive;
+    !> the IFT gives dx/dp = -f_p/f_x at the converged root.
+    !>
+    !> Near-multiple-root guard: if |f'(x)| < deriv_floor (default 1e-14)
+    !> at any Newton step, the derivative is treated as zero and bisection
+    !> takes over for that step. At the final root, |f'(x)| < deriv_floor
+    !> is reported as a FORTNUM_DOMAIN_ERROR (near-multiple root warning).
     subroutine root_newton_object(fdf, a, b, x0, x, status, xtol, ftol, &
             max_iter, deriv_floor)
         class(scalar_root_derivative_t), intent(in) :: fdf
@@ -365,29 +365,28 @@ contains
             max_iter, deriv_floor)
     end subroutine root_newton_procedure
 
-    ! Brent's method on a bracketed interval [a, b].
-    !
-    ! Combines inverse quadratic interpolation, secant, and bisection.
-    ! Each step picks the IQI or secant step when it is safe (stays inside
-    ! the active bracket and improves on the previous step's half-width);
-    ! otherwise falls back to bisection.  Convergence is superlinear on
-    ! smooth functions and guaranteed linear (bisection-like) in the worst
-    ! case.
-    !
-    ! Requires f(a)*f(b) <= 0 (sign change; exact zeros accepted).
-    ! Optional: xtol (default 4*epsilon), ftol (default 0),
-    !           max_iter (default 200).
-    ! Returns FORTNUM_DOMAIN_ERROR if the bracket is invalid (no sign change
-    ! or a near-multiple root is detected by both endpoints having |f| equal);
-    ! FORTNUM_CONVERGENCE_ERROR if max_iter is exhausted.
-    !
-    ! Derivative policy (ad.md §1, §4): implicit_rule.  Same IFT path as
-    ! bisection: dx*/dp = -f_p/f_x at the converged root.  Reserved names:
-    ! root_brent_jvp, root_brent_vjp (issue #40).  Iteration choices are
-    ! inactive (ad.md §3).
-    !
-    ! Algorithm ref: Brent (1973), "Algorithms for Minimization without
-    ! Derivatives", Ch. 4; Forsythe, Malcolm & Moler (1977), §11.
+    !> Brent's method on a bracketed interval [a, b].
+    !>
+    !> Combines inverse quadratic interpolation, secant, and bisection.
+    !> Each step picks the IQI or secant step when it is safe (stays inside
+    !> the active bracket and improves on the previous step's half-width);
+    !> otherwise falls back to bisection. Convergence is superlinear on
+    !> smooth functions and guaranteed linear (bisection-like) in the worst
+    !> case.
+    !>
+    !> Requires f(a)*f(b) <= 0 (sign change; exact zeros accepted).
+    !> Optional: xtol (default 4*epsilon), ftol (default 0),
+    !>           max_iter (default 200).
+    !> Returns FORTNUM_DOMAIN_ERROR if the bracket is invalid (no sign change
+    !> or a near-multiple root is detected by both endpoints having |f| equal);
+    !> FORTNUM_CONVERGENCE_ERROR if max_iter is exhausted.
+    !>
+    !> Derivatives: implicit differentiation as for bisection,
+    !> dx*/dp = -f_p/f_x at the converged root (`root_jvp`, `root_vjp`).
+    !> Iteration choices are inactive.
+    !>
+    !> Algorithm ref: Brent (1973), "Algorithms for Minimization without
+    !> Derivatives", Ch. 4; Forsythe, Malcolm & Moler (1977), §11.
     subroutine root_brent_object(f, a, b, x, status, xtol, ftol, max_iter)
         class(scalar_root_function_t), intent(in) :: f
         real(dp),               intent(in) :: a, b
@@ -554,12 +553,12 @@ contains
     ! HVP can be added in a follow-up issue when the second-partials callback
     ! pattern is settled.
 
-    ! root_jvp: forward-mode product dx* = -(f_p . tp) / f_x.
-    !   f_x  : df/dx at the converged root (scalar).
-    !   f_p  : df/dp_i at the root, one value per parameter component (vector).
-    !   tp   : tangent vector in parameter space (same size as f_p).
-    !   dx   : output tangent in root space (scalar).
-    !   deriv_floor: |f_x| threshold below which status -> FORTNUM_DOMAIN_ERROR.
+    !> Forward-mode product dx* = -(f_p . tp) / f_x.
+    !>   f_x : df/dx at the converged root (scalar).
+    !>   f_p : df/dp_i at the root, one value per parameter component (vector).
+    !>   tp : tangent vector in parameter space (same size as f_p).
+    !>   dx : output tangent in root space (scalar).
+    !>   deriv_floor: |f_x| threshold below which status -> FORTNUM_DOMAIN_ERROR.
     pure subroutine root_jvp(f_x, f_p, tp, dx, status, deriv_floor)
         real(dp),               intent(in)  :: f_x
         real(dp),               intent(in)  :: f_p(:)
@@ -601,9 +600,9 @@ contains
         end if
     end subroutine root_scalar_implicit_jvp_core
 
-    ! Generic analytical implicit tangent boundary. residual_jvp evaluates the
-    ! local contracted products at the already-converged root; solver iterations
-    ! remain inactive.
+    !> Generic analytical implicit tangent boundary. residual_jvp evaluates the
+    !> local contracted products at the already-converged root; solver iterations
+    !> remain inactive.
     subroutine root_implicit_jvp(residual_jvp, x, p, tp, dx, status, &
             context, deriv_floor)
         procedure(root_residual_jvp_t) :: residual_jvp
@@ -621,11 +620,11 @@ contains
         call root_jvp(f_x, contracted_f_p, unit_direction, dx, status, deriv_floor)
     end subroutine root_implicit_jvp
 
-    ! root_vjp: reverse-mode product jtu_i = -(f_p_i / f_x) * u.
-    !   f_x  : df/dx at the converged root.
-    !   f_p  : df/dp_i at the root (vector, length n).
-    !   u    : adjoint on the root output (scalar; passed as real(dp)).
-    !   jtu  : adjoint on the parameter vector (length n).
+    !> Reverse-mode product jtu_i = -(f_p_i / f_x) * u.
+    !>   f_x : df/dx at the converged root.
+    !>   f_p : df/dp_i at the root (vector, length n).
+    !>   u : adjoint on the root output (scalar; passed as real(dp)).
+    !>   jtu : adjoint on the parameter vector (length n).
     pure subroutine root_vjp(f_x, f_p, u, jtu, status, deriv_floor)
         real(dp),               intent(in)  :: f_x
         real(dp),               intent(in)  :: f_p(:)
@@ -650,8 +649,8 @@ contains
         call status_set(status, FORTNUM_OK, "")
     end subroutine root_vjp
 
-    ! Generic analytical implicit adjoint boundary. residual_vjp evaluates the
-    ! residual VJP with the root cotangent; the boundary applies -1/f_x.
+    !> Generic analytical implicit adjoint boundary. residual_vjp evaluates the
+    !> residual VJP with the root cotangent; the boundary applies -1/f_x.
     subroutine root_implicit_vjp(residual_vjp, x, p, u, jtu, status, &
             context, deriv_floor)
         procedure(root_residual_vjp_t) :: residual_vjp
@@ -667,8 +666,8 @@ contains
         call root_vjp(f_x, f_p_t_u, 1.0_dp, jtu, status, deriv_floor)
     end subroutine root_implicit_vjp
 
-    ! root_grad: scalar-p case: dx*/dp = -f_p / f_x.
-    !   Convenience wrapper for the 1-D parameter case.
+    !> Scalar-p case: dx*/dp = -f_p / f_x.
+    !>   Convenience wrapper for the 1-D parameter case.
     pure subroutine root_grad(f_x, f_p, dxdp, status, deriv_floor)
         real(dp),               intent(in)  :: f_x
         real(dp),               intent(in)  :: f_p

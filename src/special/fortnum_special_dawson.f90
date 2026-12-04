@@ -89,9 +89,9 @@ module fortnum_special_dawson
 
 contains
 
-    ! Fused fortsym-generated value and analytical JVP for
-    ! g(x)=sin(F(x))+F(x)^2. Dawson's numerical implementation remains an
-    ! operator boundary; the generated kernel applies product and chain rules.
+    !> Fused fortsym-generated value and analytical JVP for
+    !> g(x)=sin(F(x))+F(x)^2. Dawson's numerical implementation remains an
+    !> operator boundary; the generated kernel applies product and chain rules.
     subroutine dawson_outer_jvp(x, v, value, jvp)
         real(dp), intent(in) :: x, v
         real(dp), intent(out) :: value, jvp
@@ -100,9 +100,9 @@ contains
         call fortnum_selected_dawson_outer_jvp(x, f, v, value, jvp)
     end subroutine dawson_outer_jvp
 
-    ! Compiler-stable scalar boundary used by autodiff and hybrid candidates.
-    ! Keeping the boundary here avoids differentiating through the regional
-    ! approximation merely because an outer expression uses Dawson's integral.
+    !> Compiler-stable scalar boundary used by autodiff and hybrid candidates.
+    !> Keeping the boundary here avoids differentiating through the regional
+    !> approximation merely because an outer expression uses Dawson's integral.
     function fortnum_dawson_kernel(x) result(f) bind(c, name="fortnum_dawson_kernel")
         use, intrinsic :: iso_c_binding, only: c_double
         real(c_double), intent(in), value :: x
@@ -110,8 +110,8 @@ contains
         f = dawson(x)
     end function fortnum_dawson_kernel
 
-    ! Deliberately unregistered twin used as the pure autodiff tournament
-    ! candidate. It has identical primal behavior but no analytical rule.
+    !> Deliberately unregistered twin used as the pure autodiff tournament
+    !> candidate. It has identical primal behavior but no analytical rule.
     function fortnum_dawson_kernel_autodiff(x) result(f) &
             bind(c, name="fortnum_dawson_kernel_autodiff")
         use, intrinsic :: iso_c_binding, only: c_double
@@ -194,8 +194,8 @@ contains
         f = 0.5_dp/a*s
     end function dawson_asymptotic
 
-    ! Forward product: jv = F'(x) v, where F'(x) = 1 - 2*x*F(x).
-    ! x and v are length-1 arrays conforming to the harness interface.
+    !> Forward product: jv = F'(x) v, where F'(x) = 1 - 2*x*F(x).
+    !> x and v are length-1 arrays.
     subroutine dawson_jvp(x, v, jv)
         real(dp), intent(in)  :: x(:)
         real(dp), intent(in)  :: v(:)
@@ -203,8 +203,8 @@ contains
         jv(1) = (1.0_dp - 2.0_dp*x(1)*dawson(x(1))) * v(1)
     end subroutine dawson_jvp
 
-    ! Scalar gradient: grad = dF/dx = 1 - 2*x*F(x).
-    ! Returns the gradient as a length-1 array so callers may use it uniformly.
+    !> Scalar gradient: grad = dF/dx = 1 - 2*x*F(x).
+    !> Returns the gradient as a length-1 array so callers may use it uniformly.
     subroutine dawson_grad(x, u, jtu)
         real(dp), intent(in)  :: x(:)
         real(dp), intent(in)  :: u(:)

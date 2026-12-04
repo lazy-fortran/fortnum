@@ -38,12 +38,12 @@ module fortnum_quadrature
 
 contains
 
-    ! Gauss-Legendre nodes and weights on [-1, 1].
-    ! x(n) receives nodes in ascending order, w(n) the corresponding weights.
-    ! Nodes are roots of P_n converged by Newton iteration from the asymptotic
-    ! estimate cos(pi*(i - 1/4)/(n + 1/2)) (A&S 22.16.6); weights from the
-    ! closed form 2/((1 - x^2)*P_n'(x)^2) (A&S 25.4.29).  Symmetry is
-    ! exploited: only ceil(n/2) Newton solves are performed.
+    !> Gauss-Legendre nodes and weights on [-1, 1].
+    !> x(n) receives nodes in ascending order, w(n) the corresponding weights.
+    !> Nodes are roots of P_n converged by Newton iteration from the asymptotic
+    !> estimate cos(pi*(i - 1/4)/(n + 1/2)) (A&S 22.16.6); weights from the
+    !> closed form 2/((1 - x^2)*P_n'(x)^2) (A&S 25.4.29). Symmetry is
+    !> exploited: only ceil(n/2) Newton solves are performed.
     pure subroutine gauss_legendre(n, x, w)
         integer,  intent(in)  :: n
         real(dp), intent(out) :: x(n), w(n)
@@ -75,8 +75,8 @@ contains
         end do
     end subroutine gauss_legendre
 
-    ! Three-term recurrence P_k (DLMF 18.9.8) and its derivative (DLMF 18.9.17),
-    ! evaluated simultaneously for all m nodes to allow vectorization.
+    !> Three-term recurrence P_k (DLMF 18.9.8) and its derivative (DLMF 18.9.17),
+    !> evaluated simultaneously for all m nodes to allow vectorization.
     pure subroutine legendre_eval(n, m, x, p, dpdx)
         integer,  intent(in)  :: n, m
         real(dp), intent(in)  :: x(m)
@@ -98,10 +98,10 @@ contains
         dpdx = real(n, dp)*(x*p - p_prev)/(x*x - 1.0_dp)
     end subroutine legendre_eval
 
-    ! Gauss-Legendre nodes and weights mapped to [a, b].
-    ! x(n) and w(n) are the transformed rule; the quadrature sum
-    !   sum_i w(i)*f(x(i))
-    ! approximates integral_a^b f(t) dt.
+    !> Gauss-Legendre nodes and weights mapped to [a, b].
+    !> x(n) and w(n) are the transformed rule; the quadrature sum
+    !>   sum_i w(i)*f(x(i))
+    !> approximates integral_a^b f(t) dt.
     subroutine gauss_legendre_ab(n, a, b, x, w)
         integer,  intent(in)  :: n
         real(dp), intent(in)  :: a, b
@@ -116,15 +116,15 @@ contains
         w = half_length*w
     end subroutine gauss_legendre_ab
 
-    ! Gauss-Lobatto-Legendre nodes and weights on [-1, 1] with n >= 2 points.
-    ! x(n) receives ascending nodes with x(1) = -1 and x(n) = 1; the interior
-    ! nodes are the zeros of P_N', N = n - 1.  w(n) receives the weights
-    ! 2/(N*(N+1)*P_N(x)^2) (A&S 25.4.32).  The rule integrates polynomials of
-    ! degree <= 2n - 3 exactly.  Nodes are exactly antisymmetric, weights
-    ! symmetric, and the centre node of an odd rule is exactly zero.  Only the
-    ! nonnegative half is solved.  Rule parameters are inactive; the
-    ! integration map f -> sum w f has the same linear products as
-    ! gauss_legendre (gauss_legendre_jvp/vjp/grad accept these weights).
+    !> Gauss-Lobatto-Legendre nodes and weights on [-1, 1] with n >= 2 points.
+    !> x(n) receives ascending nodes with x(1) = -1 and x(n) = 1; the interior
+    !> nodes are the zeros of P_N', N = n - 1. w(n) receives the weights
+    !> 2/(N*(N+1)*P_N(x)^2) (A&S 25.4.32). The rule integrates polynomials of
+    !> degree <= 2n - 3 exactly. Nodes are exactly antisymmetric, weights
+    !> symmetric, and the centre node of an odd rule is exactly zero. Only the
+    !> nonnegative half is solved. Rule parameters are inactive; the
+    !> integration map f -> sum w f has the same linear products as
+    !> gauss_legendre (gauss_legendre_jvp/vjp/grad accept these weights).
     pure subroutine gauss_lobatto_legendre(n, x, w)
         integer,  intent(in)  :: n
         real(dp), intent(out) :: x(n), w(n)
@@ -171,7 +171,7 @@ contains
         end do
     end subroutine gauss_lobatto_legendre
 
-    ! P_n and P_{n-1} at m points by the three-term recurrence (DLMF 18.9.8).
+    !> P_n and P_{n-1} at m points by the three-term recurrence (DLMF 18.9.8).
     pure subroutine legendre_pair(n, m, x, p, p_prev)
         integer,  intent(in)  :: n, m
         real(dp), intent(in)  :: x(:)
@@ -190,11 +190,11 @@ contains
         end do
     end subroutine legendre_pair
 
-    ! Forward product for the linear map f -> I = sum_i w_i f_i.
-    ! Active inputs: f (sampled integrand values at the rule nodes), tangent v.
-    ! Active output: jv = dI/df . v = sum_i w_i v_i  (scalar; returned in jv(1)).
-    ! Inactive: w (the rule weights, produced by gauss_legendre or gauss_legendre_ab).
-    ! w and v must have the same length n; jv must have size >= 1.
+    !> Forward product for the linear map f -> I = sum_i w_i f_i.
+    !> Active inputs: f (sampled integrand values at the rule nodes), tangent v.
+    !> Active output: jv = dI/df . v = sum_i w_i v_i (scalar; returned in jv(1)).
+    !> Inactive: w (the rule weights, produced by gauss_legendre or gauss_legendre_ab).
+    !> w and v must have the same length n; jv must have size >= 1.
     pure subroutine gauss_legendre_jvp(w, v, jv)
         real(dp), intent(in)  :: w(:) ! quadrature weights (inactive rule parameter)
         real(dp), intent(in)  :: v(:) ! tangent for integrand values, size n
@@ -202,11 +202,11 @@ contains
         jv(1) = dot_product(w, v)
     end subroutine gauss_legendre_jvp
 
-    ! Reverse product for the linear map f -> I = sum_i w_i f_i.
-    ! Active inputs: f (sampled integrand values, inactive here -- only w needed),
-    !   u (scalar output costate, size 1).
-    ! Active output: jtu = (dI/df)^T u, i.e. jtu_i = u(1) * w_i.
-    ! Inactive: w (rule weights).
+    !> Reverse product for the linear map f -> I = sum_i w_i f_i.
+    !> Active inputs: f (sampled integrand values, inactive here -- only w needed),
+    !>   u (scalar output costate, size 1).
+    !> Active output: jtu = (dI/df)^T u, i.e. jtu_i = u(1) * w_i.
+    !> Inactive: w (rule weights).
     pure subroutine gauss_legendre_vjp(w, u, jtu)
         real(dp), intent(in)  :: w(:) ! quadrature weights (inactive rule parameter)
         real(dp), intent(in)  :: u(1) ! output costate (scalar), size 1
@@ -214,29 +214,29 @@ contains
         jtu = u(1) * w
     end subroutine gauss_legendre_vjp
 
-    ! Gradient of I = sum_i w_i f_i w.r.t. the integrand sample values f_i.
-    ! dI/df_i = w_i; this is the u = 1 case of gauss_legendre_vjp and exposes
-    ! the weights directly as the gradient vector.
-    ! Inactive: n (determined from size(w)); w (rule weights, already computed).
-    ! Output: grad(n) receives the weight vector w.
+    !> Gradient of I = sum_i w_i f_i w.r.t. the integrand sample values f_i.
+    !> dI/df_i = w_i; this is the u = 1 case of gauss_legendre_vjp and exposes
+    !> the weights directly as the gradient vector.
+    !> Inactive: n (determined from size(w)); w (rule weights, already computed).
+    !> Output: grad(n) receives the weight vector w.
     pure subroutine gauss_legendre_grad(w, grad)
         real(dp), intent(in)  :: w(:) ! quadrature weights (inactive rule parameter)
         real(dp), intent(out) :: grad(:) ! dI/df_i = w_i, size n
         grad = w
     end subroutine gauss_legendre_grad
 
-    ! Generalized Gauss-Laguerre nodes and weights for the weight
-    !   w(x) = x^alpha exp(-x) on [0, inf), alpha > -1.
-    ! The quadrature sum sum_i w(i)*f(x(i)) approximates
-    !   integral_0^inf x^alpha exp(-x) f(x) dx.
-    ! Golub-Welsch (1969): nodes are eigenvalues of the symmetric tridiagonal
-    ! Jacobi matrix with diagonal a_k = 2(k-1)+alpha+1 and off-diagonal
-    ! b_k = sqrt(k(k+alpha)) (DLMF 18.9 monic recurrence, symmetrized).  The
-    ! weights are mu0 * v_{1,j}^2 where v_{1,j} is the first component of the
-    ! j-th unit eigenvector and mu0 = Gamma(alpha+1) is the zeroth moment
-    ! (DLMF Table 18.3.1, DLMF 3.5.31-32).  The tridiagonal eigenproblem is
-    ! solved by implicit-shift QL (EISPACK imtql2 style) so fortnum
-    ! stays LAPACK-free, matching the gauss_legendre Newton path.
+    !> Generalized Gauss-Laguerre nodes and weights for the weight
+    !>   w(x) = x^alpha exp(-x) on [0, inf), alpha > -1.
+    !> The quadrature sum sum_i w(i)*f(x(i)) approximates
+    !>   integral_0^inf x^alpha exp(-x) f(x) dx.
+    !> Golub-Welsch (1969): nodes are eigenvalues of the symmetric tridiagonal
+    !> Jacobi matrix with diagonal a_k = 2(k-1)+alpha+1 and off-diagonal
+    !> b_k = sqrt(k(k+alpha)) (DLMF 18.9 monic recurrence, symmetrized). The
+    !> weights are mu0 * v_{1,j}^2 where v_{1,j} is the first component of the
+    !> j-th unit eigenvector and mu0 = Gamma(alpha+1) is the zeroth moment
+    !> (DLMF Table 18.3.1, DLMF 3.5.31-32). The tridiagonal eigenproblem is
+    !> solved by implicit-shift QL (EISPACK imtql2 style) so fortnum
+    !> stays LAPACK-free, matching the gauss_legendre Newton path.
     pure subroutine gauss_gen_laguerre(n, alpha, x, w)
         integer,  intent(in)  :: n
         real(dp), intent(in)  :: alpha
@@ -266,12 +266,12 @@ contains
         w = mu0*z*z
     end subroutine gauss_gen_laguerre
 
-    ! Implicit-shift QL for a symmetric tridiagonal matrix, tracking only the
-    ! first row of the accumulated eigenvector matrix (EISPACK imtql2 reduced
-    ! to one row -- sufficient for Golub-Welsch weights).  On entry d holds the
-    ! diagonal, e the subdiagonal with e(1) unused, and z the first row of the
-    ! identity.  On exit d holds the ascending eigenvalues and z the matching
-    ! first eigenvector components.  Eigenvalues are sorted with their z.
+    !> Implicit-shift QL for a symmetric tridiagonal matrix, tracking only the
+    !> first row of the accumulated eigenvector matrix (EISPACK imtql2 reduced
+    !> to one row -- sufficient for Golub-Welsch weights). On entry d holds the
+    !> diagonal, e the subdiagonal with e(1) unused, and z the first row of the
+    !> identity. On exit d holds the ascending eigenvalues and z the matching
+    !> first eigenvector components. Eigenvalues are sorted with their z.
     pure subroutine tridiag_ql_first(n, d, e, z)
         integer,  intent(in)    :: n
         real(dp), intent(inout) :: d(n), e(n), z(n)

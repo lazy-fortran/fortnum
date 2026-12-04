@@ -497,7 +497,7 @@ binary64 vector inputs. `weighted_norm2_enclosure` encloses the sum of
 nonnegative point weights times squared vector entries. The vector `norm2_up`
 overload bounds the exact Euclidean norm. Empty inputs return exact zero.
 Invalid inputs return the entire line or positive infinity, as specified in
-[the API](../api.md#verified-vector-reductions).
+[the API](../site/user/modules.md#verified-vector-reductions).
 
 Each primitive multiplication, square, sum and final square root uses the
 existing outward-rounded interval/rounding runtime. OpenMP combines partial

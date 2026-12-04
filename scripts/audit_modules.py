@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Audit fortnum module public surfaces against docs/api.md.
+"""Audit fortnum module public surfaces against docs/site/user/modules.md.
 
 Checks:
   - every module uses 'private' default (no default-public leakage)
-  - each explicitly public name is documented in docs/api.md
+  - each explicitly public name is documented in docs/site/user/modules.md
   - reports undocumented public names as warnings
   - exits non-zero if any violation is found
 
@@ -148,7 +148,7 @@ def parse_module(path: Path) -> list:
 
 
 # ---------------------------------------------------------------------------
-# docs/api.md parser
+# docs/site/user/modules.md parser
 # ---------------------------------------------------------------------------
 
 def parse_api_md(path: Path) -> set:
@@ -250,7 +250,7 @@ PUBLIC_API_MODULES = {
 }
 
 # C ABI binding modules: every public name is a bind(c) wrapper documented in
-# docs/migration_libneo.md (the C-consumer surface), not in the Fortran api.md.
+# docs/site/user/libneo.md (the C-consumer surface), not in the Fortran api.md.
 # They keep the bare 'private' default; the audit does not require api.md
 # entries for the C-callable symbol names.
 CBINDING_MODULES = {
@@ -367,8 +367,8 @@ def main() -> None:
     parser.add_argument(
         "--api",
         type=Path,
-        default=repo_root / "docs" / "api.md",
-        help="path to docs/api.md (default: repo_root/docs/api.md)",
+        default=repo_root / "docs" / "site" / "user" / "modules.md",
+        help="path to docs/site/user/modules.md (default: repo_root/docs/site/user/modules.md)",
     )
     args = parser.parse_args()
     sys.exit(audit(args.src, args.api))
