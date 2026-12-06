@@ -9,7 +9,23 @@ program test_fortnum_lapack77_null_space
     real(dp) :: tau(m), lw(1)
     real(dp), allocatable :: work(:), nul(:, :)
     integer :: jpvt(m), info, r, i
-    external :: dgeqp3, dorgqr
+    interface
+        subroutine dgeqp3(m, n, a, lda, jpvt, tau, work, lwork, info)
+            import :: dp
+            integer, intent(in) :: m, n, lda, lwork
+            real(dp), intent(inout) :: a(lda, *), work(*)
+            integer, intent(inout) :: jpvt(*)
+            real(dp), intent(out) :: tau(*)
+            integer, intent(out) :: info
+        end subroutine dgeqp3
+        subroutine dorgqr(m, n, k, a, lda, tau, work, lwork, info)
+            import :: dp
+            integer, intent(in) :: m, n, k, lda, lwork
+            real(dp), intent(inout) :: a(lda, *), work(*)
+            real(dp), intent(in) :: tau(*)
+            integer, intent(out) :: info
+        end subroutine dorgqr
+    end interface
     call random_seed(put=[(17*i, i=1, 64)])
     call random_number(b); call random_number(c)
     a = matmul(b, c)
