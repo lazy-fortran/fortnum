@@ -536,6 +536,27 @@ subroutine dgeqrf(m, n, a, lda, tau, work, lwork, info)
     call fortnum_dgeqrf(m, n, a, lda, tau, work, lwork, info)
 end subroutine dgeqrf
 
+subroutine dgeqp3(m, n, a, lda, jpvt, tau, work, lwork, info)
+    use fortnum_kinds, only: dp
+    use fortnum_lapack_qr, only: fortnum_dgeqp3
+    integer, intent(in) :: m, n, lda, lwork
+    real(dp), intent(inout) :: a(lda, *), work(*)
+    integer, intent(inout) :: jpvt(*)
+    real(dp), intent(out) :: tau(*)
+    integer, intent(out) :: info
+    call fortnum_dgeqp3(m, n, a, lda, jpvt, tau, work, lwork, info)
+end subroutine dgeqp3
+
+subroutine dorgqr(m, n, k, a, lda, tau, work, lwork, info)
+    use fortnum_kinds, only: dp
+    use fortnum_lapack_qr, only: fortnum_dorgqr
+    integer, intent(in) :: m, n, k, lda, lwork
+    real(dp), intent(inout) :: a(lda, *), work(*)
+    real(dp), intent(in) :: tau(*)
+    integer, intent(out) :: info
+    call fortnum_dorgqr(m, n, k, a, lda, tau, work, lwork, info)
+end subroutine dorgqr
+
 subroutine dormqr(side, trans, m, n, k, a, lda, tau, c, ldc, work, lwork, info)
     use fortnum_kinds, only: dp
     use fortnum_lapack_qr, only: fortnum_dormqr
