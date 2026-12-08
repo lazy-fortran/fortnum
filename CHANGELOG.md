@@ -4,7 +4,9 @@
 
 - `fortnum_tensor_bspline`: tensor-product B-spline interpolation of odd degree
   on 2D and 3D grids with clamped or periodic axes, several components, and
-  analytical gradients and Hessians.
+  analytical gradients and Hessians. `local = J` gives the local
+  quasi-interpolant on uniform grids, whose coefficients depend on 2J+1 nodes,
+  for data with features the grid does not resolve.
 - `fortnum_minimize` (dense BFGS, stationary-point refinement) and
   `fortnum_newton_mr` moved to [fortopt](https://github.com/lazy-fortran/fortopt)
   as `fortopt_bfgs`, `fortopt_stationary` and `fortopt_newton_mr`.

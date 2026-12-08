@@ -18,6 +18,24 @@ module fortnum_tensor_bspline
     ! the derivatives from its last two levels, then a sum factorization over
     ! the (p+1)^d local coefficients. Outside a clamped dimension the end pieces
     ! are extended.
+    !
+    ! With local = J the spline is the local quasi-interpolant instead, for
+    ! data with features that the grid does not resolve, such as a coil
+    ! filament inside a field grid: the interpolant spreads their error over
+    ! the whole grid, decaying only by about 0.27 (p = 3) or 0.43 (p = 5) per
+    ! node, while a quasi-interpolant coefficient depends on 2J+1 nodes. The
+    ! nodes must be uniform with spacing h. The knots are x(1) + k h, k integer,
+    ! and the coefficient of the B-spline centred on node i is
+    !   c_i = sum_{|j| <= J} a_j y_{i+j},
+    ! with the symbol of a the Taylor polynomial of degree J of 1/b in
+    ! z = sin^2(omega/2), b the symbol of the B-spline values at the nodes, so
+    ! that a b = 1 + O(z^(J+1)): the quasi-interpolant reproduces the data at
+    ! the nodes for polynomials of degree 2J+1 and is the B-spline series of
+    ! every polynomial of degree p, for J >= (p-1)/2. Beyond the ends of a
+    ! clamped axis the data are continued by the polynomial of degree p through
+    ! the p+1 end nodes, which keeps that reproduction. The spline is
+    ! C^(p-1) and converges as h^(p+1); as J grows its coefficients approach
+    ! those of the interpolant.
     use, intrinsic :: iso_fortran_env, only: dp => real64
     use fortnum_status, only: fortnum_status_t, status_set, FORTNUM_OK, &
         FORTNUM_DOMAIN_ERROR
@@ -37,6 +55,8 @@ module fortnum_tensor_bspline
     ! Largest degree; the per-point basis tables have this fixed size.
     integer, parameter, public :: TENSOR_BSPLINE_MAX_DEGREE = 15
     integer, parameter :: MAX_DEGREE = TENSOR_BSPLINE_MAX_DEGREE
+    ! largest stencil half-width of the quasi-interpolant
+    integer, parameter :: MAX_HALF = 8
     ! Coefficient entries summed together in registers during evaluation.
     integer, parameter :: CHUNK = 6
 
@@ -45,6 +65,8 @@ module fortnum_tensor_bspline
         integer  :: nint = 0 ! node intervals: n-1 clamped, n periodic
         integer  :: qshift = 0 ! coefficient window start = span - qshift
         logical  :: periodic = .false.
+        ! uniform knots through and beyond the nodes (quasi-interpolation)
+        logical  :: local = .false.
         real(dp) :: period = 0.0_dp
         real(dp) :: inv_h = 0.0_dp ! intervals per unit length, search guess only
         real(dp), allocatable :: nodes(:) ! nodes(1:nint+1)
@@ -78,9 +100,10 @@ module fortnum_tensor_bspline
 contains
 
     ! y(component, i1, i2) is the data at (x1(i1), x2(i2)). period(d) is used
-    ! where periodic(d); the periodic nodes cover [x(1), x(1)+period).
+    ! where periodic(d); the periodic nodes cover [x(1), x(1)+period). local > 0
+    ! is the stencil half-width J of the quasi-interpolant on uniform nodes.
     subroutine tensor_bspline_init_2d(self, x1, x2, y, degree, periodic, period, &
-            status)
+            status, local)
         type(tensor_bspline_t), intent(out) :: self
         real(dp), intent(in) :: x1(:), x2(:)
         real(dp), intent(in) :: y(:, :, :)
@@ -88,9 +111,13 @@ contains
         logical, intent(in) :: periodic(2)
         real(dp), intent(in) :: period(2)
         type(fortnum_status_t), intent(out) :: status
+        integer, intent(in), optional :: local
 
         real(dp), allocatable :: work(:, :, :, :)
+        integer :: half
 
+        half = 0
+        if (present(local)) half = local
         if (size(y, 2) /= size(x1) .or. size(y, 3) /= size(x2)) then
             call status_set(status, FORTNUM_DOMAIN_ERROR, &
                 "tensor_bspline: data shape /= (ncomp, n1, n2)")
@@ -99,16 +126,16 @@ contains
         allocate (work(size(y, 1), size(x1), size(x2), 1))
         work(:, :, :, 1) = y
         self%ndim = 2
-        call setup_axis(self%axis(1), x1, degree, periodic(1), period(1), status)
+        call setup_axis(self%axis(1), x1, degree, periodic(1), period(1), half, status)
         if (status%code /= FORTNUM_OK) return
-        call setup_axis(self%axis(2), x2, degree, periodic(2), period(2), status)
+        call setup_axis(self%axis(2), x2, degree, periodic(2), period(2), half, status)
         if (status%code /= FORTNUM_OK) return
-        call build_coefficients(self, degree, work, status)
+        call build_coefficients(self, degree, half, work, status)
     end subroutine tensor_bspline_init_2d
 
     ! y(component, i1, i2, i3) is the data at (x1(i1), x2(i2), x3(i3)).
     subroutine tensor_bspline_init_3d(self, x1, x2, x3, y, degree, periodic, &
-            period, status)
+            period, status, local)
         type(tensor_bspline_t), intent(out) :: self
         real(dp), intent(in) :: x1(:), x2(:), x3(:)
         real(dp), intent(in) :: y(:, :, :, :)
@@ -116,9 +143,13 @@ contains
         logical, intent(in) :: periodic(3)
         real(dp), intent(in) :: period(3)
         type(fortnum_status_t), intent(out) :: status
+        integer, intent(in), optional :: local
 
         real(dp), allocatable :: work(:, :, :, :)
+        integer :: half
 
+        half = 0
+        if (present(local)) half = local
         if (size(y, 2) /= size(x1) .or. size(y, 3) /= size(x2) .or. &
             size(y, 4) /= size(x3)) then
             call status_set(status, FORTNUM_DOMAIN_ERROR, &
@@ -127,24 +158,26 @@ contains
         end if
         work = y
         self%ndim = 3
-        call setup_axis(self%axis(1), x1, degree, periodic(1), period(1), status)
+        call setup_axis(self%axis(1), x1, degree, periodic(1), period(1), half, status)
         if (status%code /= FORTNUM_OK) return
-        call setup_axis(self%axis(2), x2, degree, periodic(2), period(2), status)
+        call setup_axis(self%axis(2), x2, degree, periodic(2), period(2), half, status)
         if (status%code /= FORTNUM_OK) return
-        call setup_axis(self%axis(3), x3, degree, periodic(3), period(3), status)
+        call setup_axis(self%axis(3), x3, degree, periodic(3), period(3), half, status)
         if (status%code /= FORTNUM_OK) return
-        call build_coefficients(self, degree, work, status)
+        call build_coefficients(self, degree, half, work, status)
     end subroutine tensor_bspline_init_3d
 
-    subroutine setup_axis(ax, x, p, periodic, period, status)
+    subroutine setup_axis(ax, x, p, periodic, period, half, status)
         type(tensor_bspline_axis_t), intent(out) :: ax
         real(dp), intent(in) :: x(:)
         integer, intent(in) :: p
         logical, intent(in) :: periodic
         real(dp), intent(in) :: period
+        integer, intent(in) :: half
         type(fortnum_status_t), intent(out) :: status
 
         integer :: n, m, i, j, q, l, r, lmin
+        real(dp) :: h
 
         call status_set(status, FORTNUM_OK, "")
         n = size(x)
@@ -174,8 +207,22 @@ contains
         end if
 
         m = (p - 1)/2
+        if (half /= 0) then
+            if (half < m .or. half > MAX_HALF) then
+                call status_set(status, FORTNUM_DOMAIN_ERROR, &
+                    "tensor_bspline: local must lie in [(degree-1)/2, 8]")
+                return
+            end if
+            h = merge(period/n, (x(n) - x(1))/(n - 1), periodic)
+            if (maxval(abs(x - x(1) - h*[(i - 1, i=1, n)])) > 1.0e-10_dp*n*h) then
+                call status_set(status, FORTNUM_DOMAIN_ERROR, &
+                    "tensor_bspline: local needs uniform nodes")
+                return
+            end if
+        end if
         ax%n = n
         ax%periodic = periodic
+        ax%local = half > 0
         if (periodic) then
             ax%period = period
             ax%nint = n
@@ -186,6 +233,15 @@ contains
             do j = 1 - p, n + p + 1
                 q = modulo(j - 1, n)
                 ax%knots(j) = x(q + 1) + real((j - 1 - q)/n, dp)*period
+            end do
+        else if (ax%local) then
+            ! the n-1+p B-splines centred on the nodes 1-m .. n+m
+            ax%nint = n - 1
+            ax%qshift = 0
+            allocate (ax%nodes(n), ax%knots(1 - p:n + p + 1))
+            ax%nodes = x
+            do j = 1 - p, n + p + 1
+                ax%knots(j) = x(1) + (j - 1)*h
             end do
         else
             ax%nint = n - 1
@@ -199,7 +255,7 @@ contains
             ax%knots(n + 1:n + p + 1) = x(n)
         end if
         ax%inv_h = real(ax%nint, dp)/(ax%nodes(ax%nint + 1) - ax%nodes(1))
-        lmin = merge(1, p + 1, periodic)
+        lmin = merge(1, p + 1, periodic .or. ax%local)
         allocate (ax%rinv(p*(p + 1)/2, lmin:n))
         do l = lmin, n
             do j = 1, p
@@ -243,17 +299,17 @@ contains
             end do
             i = min(lo, ax%nint)
         end if
-        if (ax%periodic) then
+        if (ax%periodic .or. ax%local) then
             l = i
         else
             l = min(ax%n, p + 1 + max(0, i - 1 - (p - 1)/2))
         end if
     end subroutine locate
 
-    subroutine build_coefficients(self, p, work, status)
+    subroutine build_coefficients(self, p, half, work, status)
         type(tensor_bspline_t), intent(inout) :: self
-        integer, intent(in) :: p
-        real(dp), intent(inout), contiguous :: work(:, :, :, :)
+        integer, intent(in) :: p, half
+        real(dp), allocatable, intent(inout) :: work(:, :, :, :)
         type(fortnum_status_t), intent(out) :: status
 
         type(band_lu_t) :: lu
@@ -265,14 +321,20 @@ contains
                 "tensor_bspline: at least one data component is required")
             return
         end if
-        n = [size(work, 2), size(work, 3), size(work, 4)]
+        call status_set(status, FORTNUM_OK, "")
         do d = 1, self%ndim
-            call factor_axis(self%axis(d), p, lu, status)
-            if (status%code /= FORTNUM_OK) return
+            n = [size(work, 2), size(work, 3), size(work, 4)]
             lead = nc*product(n(1:d - 1))
             trail = product(n(d + 1:3))
+            if (half > 0) then
+                call quasi_lines(self%axis(d), p, half, d, work)
+                cycle
+            end if
+            call factor_axis(self%axis(d), p, lu, status)
+            if (status%code /= FORTNUM_OK) return
             call solve_lines(lu, lead, n(d), trail, work)
         end do
+        n = [size(work, 2), size(work, 3), size(work, 4)]
 
         self%ncomp = nc
         self%degree = p
@@ -295,6 +357,173 @@ contains
         end do
         !$omp end parallel do
     end subroutine build_coefficients
+
+    ! Coefficients c_i = sum_{|j| <= half} a_j y_{i+j} of the B-splines centred
+    ! on the nodes along dimension d of work(component, i1, i2, i3): n of them
+    ! on a periodic axis, n-1+p on a clamped one. There the half-width shrinks
+    ! towards each end, to (p-1)/2 at the end node and beyond, so that the data
+    ! are continued at most p-1 nodes past each end, by the polynomial of
+    ! degree p through the p+1 end nodes: a continuation over more nodes has
+    ! large weights and carries whatever the grid does not resolve there.
+    subroutine quasi_lines(ax, p, half, d, work)
+        type(tensor_bspline_axis_t), intent(in) :: ax
+        integer, intent(in) :: p, half, d
+        real(dp), allocatable, intent(inout) :: work(:, :, :, :)
+
+        real(dp), allocatable :: c(:, :, :), y(:, :, :), ext(:, :)
+        real(dp) :: a(-half:half, 0:half)
+        integer :: m, n, nout, lead, trail, i, j, k, s, b, e, w, dims(4)
+
+        m = (p - 1)/2
+        dims = shape(work)
+        n = dims(d + 1)
+        lead = product(dims(1:d))
+        trail = product(dims(d + 2:4))
+        nout = merge(n, n - 1 + p, ax%periodic)
+        a = 0.0_dp
+        do w = m, half
+            call quasi_stencil(p, w, a(-w:w, w))
+        end do
+        y = reshape(work, [lead, n, trail])
+        ! ext(s, k): weight of end node s in the datum continued k nodes past
+        ! the first (k <= e) or the last (k > e) node
+        e = max(1, 2*m)
+        allocate (ext(p + 1, 2*e))
+        do k = 1, e
+            do s = 1, p + 1
+                ext(s, k) = lagrange(p, s, real(1 - k, dp))
+                ext(s, e + k) = lagrange(p, s, real(p + 1 + k, dp))
+            end do
+        end do
+        allocate (c(lead, nout, trail))
+        !$omp parallel do private(i, j, k, w) schedule(static)
+        do b = 1, trail
+            do i = 1, nout
+                w = half
+                if (.not. ax%periodic) w = max(m, min(half, i - 1, nout - i))
+                c(:, i, b) = 0.0_dp
+                do j = -w, w
+                    k = merge(i + j, i - m + j, ax%periodic)
+                    c(:, i, b) = c(:, i, b) + a(j, w)*datum(k, b)
+                end do
+            end do
+        end do
+        !$omp end parallel do
+        dims(d + 1) = nout
+        work = reshape(c, dims)
+
+    contains
+
+        ! the datum at node k of line b: wrapped, given or continued
+        pure function datum(k, b) result(v)
+            integer, intent(in) :: k, b
+            real(dp) :: v(lead)
+
+            integer :: t
+
+            if (ax%periodic) then
+                v = y(:, modulo(k - 1, n) + 1, b)
+            else if (k < 1) then
+                v = 0.0_dp
+                do t = 1, p + 1
+                    v = v + ext(t, 1 - k)*y(:, t, b)
+                end do
+            else if (k > n) then
+                v = 0.0_dp
+                do t = 1, p + 1
+                    v = v + ext(t, e + k - n)*y(:, n - p - 1 + t, b)
+                end do
+            else
+                v = y(:, k, b)
+            end if
+        end function datum
+    end subroutine quasi_lines
+
+    ! Lagrange basis polynomial of node s among the nodes 1..p+1 at x.
+    pure real(dp) function lagrange(p, s, x) result(v)
+        integer, intent(in) :: p, s
+        real(dp), intent(in) :: x
+
+        integer :: t
+
+        v = 1.0_dp
+        do t = 1, p + 1
+            if (t /= s) v = v*(x - t)/real(s - t, dp)
+        end do
+    end function lagrange
+
+    ! Stencil a(-half:half) of the quasi-interpolant. The centred B-spline of
+    ! degree p has the values beta_l at the nodes l and the symbol
+    ! b = sum_l beta_l cos(l omega) = B(z), z = sin^2(omega/2), with
+    ! cos(l omega) = T_l(1 - 2z). A(z), the Taylor polynomial of degree half
+    ! of 1/B, gives the stencil through z = -(e^(i omega) - 2 + e^(-i omega))/4,
+    ! so z^k is (-1/4)^k times the k-fold second difference [1, -2, 1].
+    pure subroutine quasi_stencil(p, half, a)
+        integer, intent(in) :: p, half
+        real(dp), intent(out) :: a(-half:half)
+
+        real(dp) :: beta(0:MAX_DEGREE), bz(0:MAX_DEGREE), az(0:MAX_HALF)
+        real(dp) :: t0(0:MAX_DEGREE), t1(0:MAX_DEGREE), t2(0:MAX_DEGREE)
+        real(dp) :: dk(-MAX_HALF:MAX_HALF), nxt(-MAX_HALF:MAX_HALF), fact
+        integer :: m, l, k, i
+
+        m = (p - 1)/2
+        ! beta_l = sum_k (-1)^k C(p+1, k) ((p+1)/2 + l - k)_+^p / p!
+        fact = 1.0_dp
+        do k = 2, p
+            fact = fact*k
+        end do
+        beta = 0.0_dp
+        do l = 0, m
+            do k = 0, p + 1
+                if ((p + 1)/2 + l - k > 0) beta(l) = beta(l) + (-1)**k &
+                    *binomial(p + 1, k)*real((p + 1)/2 + l - k, dp)**p/fact
+            end do
+        end do
+        ! B(z) = beta_0 + 2 sum_l beta_l T_l(1 - 2z)
+        bz = 0.0_dp
+        bz(0) = beta(0)
+        t0 = 0.0_dp
+        t0(0) = 1.0_dp
+        t1 = 0.0_dp
+        t1(0) = 1.0_dp
+        t1(1) = -2.0_dp
+        do l = 1, m
+            bz = bz + 2.0_dp*beta(l)*t1
+            t2 = 2.0_dp*t1
+            t2(1:) = t2(1:) - 4.0_dp*t1(:MAX_DEGREE - 1)
+            t2 = t2 - t0
+            t0 = t1
+            t1 = t2
+        end do
+        az = 0.0_dp
+        az(0) = 1.0_dp/bz(0)
+        do k = 1, half
+            az(k) = -sum([(bz(i)*az(k - i), i=1, min(k, MAX_DEGREE))])/bz(0)
+        end do
+        a = 0.0_dp
+        dk = 0.0_dp
+        dk(0) = 1.0_dp
+        do k = 0, half
+            a = a + az(k)*dk(-half:half)
+            ! next power of -[1, -2, 1]/4
+            nxt = 0.0_dp
+            nxt(-MAX_HALF + 1:MAX_HALF - 1) = -0.25_dp*(dk(-MAX_HALF:MAX_HALF - 2) &
+                - 2.0_dp*dk(-MAX_HALF + 1:MAX_HALF - 1) + dk(-MAX_HALF + 2:MAX_HALF))
+            dk = nxt
+        end do
+    end subroutine quasi_stencil
+
+    pure real(dp) function binomial(n, k) result(v)
+        integer, intent(in) :: n, k
+
+        integer :: i
+
+        v = 1.0_dp
+        do i = 1, k
+            v = v*real(n - k + i, dp)/i
+        end do
+    end function binomial
 
     ! Unknown behind stored coefficient q. On a periodic axis the window of
     ! span l covers stored l..l+p and unknowns l-m..l+m+1 (mod n), m=(p-1)/2,
