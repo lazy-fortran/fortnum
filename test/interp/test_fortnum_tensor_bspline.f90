@@ -3,7 +3,8 @@ program test_fortnum_tensor_bspline
     ! the nodes, exact tensor polynomials of degree p, the convergence orders
     ! p+1, p, p-1 of value, gradient and Hessian on a smooth function, Taylor
     ! remainders of the spline itself, C^(p-1) continuity across knots and
-    ! periodicity.
+    ! periodicity; the same for the local quasi-interpolant on uniform grids,
+    ! and its locality: a changed datum moves it nowhere beyond the stencil.
     use, intrinsic :: iso_fortran_env, only: dp => real64, error_unit
     use fortnum_status, only: fortnum_status_t, FORTNUM_OK
     use fortnum_tensor_bspline, only: tensor_bspline_t, tensor_bspline_init, &
@@ -18,6 +19,10 @@ program test_fortnum_tensor_bspline
     logical, parameter :: per(3) = [.false., .false., .true.]
     integer, parameter :: degrees(3) = [1, 3, 5]
     integer :: nfail, k
+    ! stencil half-width of the quasi-interpolant (0: interpolation) and the
+    ! factor of every node stretch, 0 for its uniform grids
+    integer :: half = 0
+    real(dp) :: stretch_factor = 1.0_dp
 
     nfail = 0
     do k = 1, size(degrees)
@@ -31,6 +36,19 @@ program test_fortnum_tensor_bspline
     end do
     call test_taylor(3)
     call test_taylor(5)
+    half = 4
+    stretch_factor = 0.0_dp
+    do k = 1, size(degrees)
+        call test_polynomial_3d(degrees(k))
+        call test_polynomial_2d(degrees(k))
+        call test_orders(degrees(k))
+        call test_periodicity(degrees(k))
+        call test_continuity(degrees(k))
+    end do
+    half = 0
+    stretch_factor = 1.0_dp
+    call test_locality(3)
+    call test_locality(5)
     call test_invalid_input()
 
     if (nfail > 0) then
@@ -76,10 +94,10 @@ contains
         do i = 1, n
             if (periodic) then
                 s = real(i - 1, dp)/n
-                x(i) = a + (b - a)*(s + stretch*sin(2.0_dp*pi*s))
+                x(i) = a + (b - a)*(s + stretch_factor*stretch*sin(2.0_dp*pi*s))
             else
                 s = real(i - 1, dp)/(n - 1)
-                x(i) = a + (b - a)*(s + stretch*sin(pi*s))
+                x(i) = a + (b - a)*(s + stretch_factor*stretch*sin(pi*s))
             end if
         end do
     end function grid
@@ -209,7 +227,7 @@ contains
             end do
         end do
         call tensor_bspline_init(spl, x1, x2, x3, y, p, per, [0.0_dp, 0.0_dp, lphi], &
-            status)
+            status, local=half)
         call check_ok("build smooth", status)
     end subroutine build_smooth
 
@@ -309,7 +327,7 @@ contains
             end do
         end do
         call tensor_bspline_init(spl, x1, x2, x3, y, p, [.false., .false., .false.], &
-            [0.0_dp, 0.0_dp, 0.0_dp], status)
+            [0.0_dp, 0.0_dp, 0.0_dp], status, local=half)
         call check_ok("polynomial 3d init", status)
         pts = sample_points(3, m)
         call tensor_bspline_eval_hess(spl, pts, f, df, d2f, status)
@@ -354,7 +372,7 @@ contains
             end do
         end do
         call tensor_bspline_init(spl, x1, x2, y, p, [.false., .false.], &
-            [0.0_dp, 0.0_dp], status)
+            [0.0_dp, 0.0_dp], status, local=half)
         call check_ok("polynomial 2d init", status)
         pts = sample_points(2, m)
         call tensor_bspline_eval_hess(spl, pts, f, df, d2f, status)
@@ -497,7 +515,8 @@ contains
         x2 = grid(n(2), lo(2), hi(2), .false., 0.1_dp)
         x3 = grid(n(3), lo(3), hi(3), .true., 0.1_dp)
         base = sample_points(3, 1)
-        m = (p - 1)/2
+        ! the knots inside the clamped axes: all nodes for the quasi-interpolant
+        m = merge(0, (p - 1)/2, half > 0)
         jump = 0.0_dp
         scale = 0.0_dp
         do a = 1, 3
@@ -561,6 +580,58 @@ contains
         call check("periodicity", err <= 1.0e-12_dp, err)
     end subroutine test_periodicity
 
+    ! A changed datum at node (i0, j0, k0) moves the quasi-interpolant of
+    ! half-width J only within J + (p+1)/2 nodes of it, while the interpolant
+    ! changes everywhere, by a factor of about 0.27 (p = 3) or 0.43 (p = 5)
+    ! per node: the coil filament inside a field grid.
+    subroutine test_locality(p)
+        integer, intent(in) :: p
+
+        integer, parameter :: n(3) = [40, 12, 16], i0 = 8, j0 = 6, k0 = 5, jl = 4
+        type(tensor_bspline_t) :: s0, s1
+        type(fortnum_status_t) :: status
+        real(dp), allocatable :: x1(:), x2(:), x3(:), y(:, :, :, :)
+        real(dp) :: pts(3, n(1)), f0(1, n(1)), f1(1, n(1)), far(2)
+        integer :: i, j, k, mode, reach
+        character(64) :: label
+
+        x1 = grid(n(1), lo(1), hi(1), .false., 0.0_dp)
+        x2 = grid(n(2), lo(2), hi(2), .false., 0.0_dp)
+        x3 = grid(n(3), lo(3), hi(3), .true., 0.0_dp)
+        allocate (y(1, n(1), n(2), n(3)))
+        do k = 1, n(3)
+            do j = 1, n(2)
+                do i = 1, n(1)
+                    y(1, i, j, k) = cos(x1(i)) + x2(j)**2 + sin(nfp*x3(k))
+                end do
+            end do
+        end do
+        ! points halfway between the nodes along axis 1 through the changed node
+        do i = 1, n(1) - 1
+            pts(:, i) = [0.5_dp*(x1(i) + x1(i + 1)), x2(j0), x3(k0)]
+        end do
+        pts(:, n(1)) = [x1(n(1)), x2(j0), x3(k0)]
+        reach = jl + (p + 1)/2
+        do mode = 0, 1
+            call tensor_bspline_init(s0, x1, x2, x3, y, p, per, [0.0_dp, 0.0_dp, lphi], &
+                status, local=jl*mode)
+            call check_ok("locality init", status)
+            y(1, i0, j0, k0) = y(1, i0, j0, k0) + 1.0_dp
+            call tensor_bspline_init(s1, x1, x2, x3, y, p, per, [0.0_dp, 0.0_dp, lphi], &
+                status, local=jl*mode)
+            y(1, i0, j0, k0) = y(1, i0, j0, k0) - 1.0_dp
+            call tensor_bspline_eval(s0, pts, f0, status)
+            call tensor_bspline_eval(s1, pts, f1, status)
+            far(mode + 1) = maxval(abs(f1(1, i0 + reach:) - f0(1, i0 + reach:)))
+        end do
+        write (*, "(a,i0,a,i0,a,2es10.2)") "p=", p, " change beyond ", reach, &
+            " nodes: interpolant, local ", far
+        write (label, "(a,i0)") "locality: quasi-interpolant unchanged p=", p
+        call check(trim(label), far(2) == 0.0_dp, far(2))
+        write (label, "(a,i0)") "locality: interpolant changed p=", p
+        call check(trim(label), far(1) > 1.0e-6_dp, far(1))
+    end subroutine test_locality
+
     subroutine test_invalid_input()
         type(tensor_bspline_t) :: spl
         type(fortnum_status_t) :: status
@@ -582,7 +653,14 @@ contains
         call tensor_bspline_init(spl, x, x, y, 3, [.false., .false.], [0.0_dp, 0.0_dp], &
             status)
         call check("repeated node rejected", status%code /= FORTNUM_OK, x(4))
+        x(4) = 4.1_dp
+        call tensor_bspline_init(spl, x, x, y, 3, [.false., .false.], [0.0_dp, 0.0_dp], &
+            status, local=2)
+        call check("local on uneven nodes rejected", status%code /= FORTNUM_OK, x(4))
         x(4) = 4.0_dp
+        call tensor_bspline_init(spl, x, x, y, 5, [.false., .false.], [0.0_dp, 0.0_dp], &
+            status, local=1)
+        call check("local below (degree-1)/2 rejected", status%code /= FORTNUM_OK, 1.0_dp)
         call tensor_bspline_init(spl, x, x, y, 3, [.false., .false.], [0.0_dp, 0.0_dp], &
             status)
         call check_ok("valid 2d init", status)
