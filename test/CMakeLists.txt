@@ -512,6 +512,10 @@ add_executable(test_fortnum_bspline_lsq interp/test_fortnum_bspline_lsq.f90)
 target_link_libraries(test_fortnum_bspline_lsq PRIVATE fortnum)
 add_test(NAME fortnum_bspline_lsq COMMAND test_fortnum_bspline_lsq)
 
+add_executable(test_fortnum_tensor_bspline interp/test_fortnum_tensor_bspline.f90)
+target_link_libraries(test_fortnum_tensor_bspline PRIVATE fortnum)
+add_test(NAME fortnum_tensor_bspline COMMAND test_fortnum_tensor_bspline)
+
 # --- M3 rng ---
 add_executable(test_fortnum_rng rng/test_fortnum_rng.f90)
 target_link_libraries(test_fortnum_rng PRIVATE fortnum)
