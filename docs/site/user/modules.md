@@ -812,8 +812,30 @@ derivative together with \(f'\) at the same points.
 `fortnum_bspline_lsq` exports `bspline_1d_lsq_cgls`. It fits sampled values to
 the existing `bspline_workspace_t` with matrix-free CGLS, returning a status,
 iteration count, and residual norm. The basis is cached once per fit. Normal
-equations are not formed. Tensor-product fitting and direct interpolation are
-not part of this API.
+equations are not formed.
+
+`fortnum_tensor_bspline` interpolates data on a 2D or 3D tensor grid with a
+B-spline of odd degree \(p\le 15\) that reproduces the data at every node.
+Each axis takes strictly increasing nodes and is either clamped, with
+not-a-knot end conditions that reproduce polynomials of degree \(p\), or
+periodic with a given period. One spline holds several components:
+
+```fortran
+type(tensor_bspline_t) :: field
+! y(component, i, j, k) at (x1(i), x2(j), x3(k))
+call tensor_bspline_init(field, x1, x2, x3, y, 5, [.false., .false., .true.], &
+    [0.0_dp, 0.0_dp, period], status)
+call tensor_bspline_eval_hess(field, x, f, df, d2f, status)
+```
+
+`tensor_bspline_eval`, `tensor_bspline_eval_grad` and `tensor_bspline_eval_hess`
+return the values `f(component, point)`, the gradients `df(axis, component,
+point)` and the Hessians `d2f(axis, axis, component, point)` at the points
+`x(axis, point)`. The derivatives are analytical derivatives of the spline.
+The value, gradient and Hessian converge as \(h^{p+1}\), \(h^p\) and \(h^{p-1}\)
+for smooth data. Points are evaluated in parallel with OpenMP. Clamped axes
+extend their end pieces beyond the nodes. `fpm run fortnum_bench_tensor_bspline
+--profile release` times construction and evaluation on a 128 x 128 x 36 grid.
 
 Products involving location arguments are defined on a fixed cell or knot
 span. Use the status guards when a perturbation can cross a boundary.
