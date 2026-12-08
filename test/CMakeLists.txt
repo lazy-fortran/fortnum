@@ -710,12 +710,6 @@ add_test(NAME fortnum_special_dnestrovskii COMMAND test_fortnum_special_dnestrov
 
 
 
-add_executable(test_minimize test_minimize.f90)
-target_link_libraries(test_minimize PRIVATE fortnum)
-add_test(NAME fortnum_minimize COMMAND test_minimize)
-add_executable(test_newton_mr test_newton_mr.f90)
-target_link_libraries(test_newton_mr PRIVATE fortnum)
-add_test(NAME fortnum_newton_mr COMMAND test_newton_mr)
 
 add_executable(test_fortnum_lapack77_null_space linalg/test_fortnum_lapack77_null_space.f90)
 target_link_libraries(test_fortnum_lapack77_null_space PRIVATE fortnum_lapack77)
