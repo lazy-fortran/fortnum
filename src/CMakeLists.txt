@@ -40,6 +40,7 @@ target_sources(fortnum PRIVATE
     lapack/fortnum_lapack_svd.f90
     lapack/fortnum_lapack_gtsv.f90
     blas/fortnum_blas_cpu.c
+    special/fortnum_special_lgamma.c
     generated/fortnum_dtile_avx2_8x6.c
     generated/fortnum_dtrsm_avx2_8x6.c
     generated/fortnum_dtile_avx512_24x8.c
@@ -284,6 +285,7 @@ target_sources(fortnum PRIVATE
     special/fortnum_special_dawson.f90
     special/fortnum_special_erf_cbind.f90
     special/fortnum_special_faddeeva.f90
+    special/fortnum_special_lgamma.f90
     special/fortnum_special_gamma.f90
     special/fortnum_special_hypergeometric_1f1.f90
     special/fortnum_special_legendre.f90
