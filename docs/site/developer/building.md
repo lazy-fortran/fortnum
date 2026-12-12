@@ -61,7 +61,8 @@ precision. Routines that fortnum does not provide come from the reference
 library. The script lists the failure lines that only the fortnum run shows
 and exits with status 1 if there are any. Failures shared with the reference
 library are known defects of the reference library or of its tests on that
-compiler, not of fortnum.
+compiler, not of fortnum. The workflow `netlib` runs the script every night
+when `main` has changed since its last pass.
 
 ## WebAssembly
 
