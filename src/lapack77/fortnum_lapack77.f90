@@ -12,7 +12,7 @@ subroutine dgemm(transa, transb, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc)
     integer, intent(in) :: m, n, k, lda, ldb, ldc
     real(dp), intent(in) :: alpha, beta, a(lda, *), b(ldb, *)
     real(dp), intent(inout) :: c(ldc, *)
-    if (rejected('DGEMM', gemm_info(transa, transb, m, n, k, lda, ldb, ldc))) return
+    if (rejected('DGEMM ', gemm_info(transa, transb, m, n, k, lda, ldb, ldc))) return
     call fortnum_dgemm(transa, transb, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc)
 end subroutine dgemm
 
@@ -24,7 +24,7 @@ subroutine zgemm(transa, transb, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc)
     integer, intent(in) :: m, n, k, lda, ldb, ldc
     complex(dp), intent(in) :: alpha, beta, a(lda, *), b(ldb, *)
     complex(dp), intent(inout) :: c(ldc, *)
-    if (rejected('ZGEMM', gemm_info(transa, transb, m, n, k, lda, ldb, ldc))) return
+    if (rejected('ZGEMM ', gemm_info(transa, transb, m, n, k, lda, ldb, ldc))) return
     call fortnum_zgemm(transa, transb, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc)
 end subroutine zgemm
 
@@ -36,7 +36,7 @@ subroutine dtrsm(side, uplo, transa, diag, m, n, alpha, a, lda, b, ldb)
     integer, intent(in) :: m, n, lda, ldb
     real(dp), intent(in) :: alpha, a(lda, *)
     real(dp), intent(inout) :: b(ldb, *)
-    if (rejected('DTRSM', trsm_info(side, uplo, transa, diag, m, n, lda, ldb))) return
+    if (rejected('DTRSM ', trsm_info(side, uplo, transa, diag, m, n, lda, ldb))) return
     call fortnum_dtrsm(side, uplo, transa, diag, m, n, alpha, a, lda, b, ldb)
 end subroutine dtrsm
 
@@ -192,7 +192,7 @@ subroutine dgemv(trans, m, n, alpha, a, lda, x, incx, beta, y, incy)
     integer, intent(in) :: m, n, lda, incx, incy
     real(dp), intent(in) :: alpha, beta, a(lda, *), x(*)
     real(dp), intent(inout) :: y(*)
-    if (rejected('DGEMV', gemv_info(trans, m, n, lda, incx, incy))) return
+    if (rejected('DGEMV ', gemv_info(trans, m, n, lda, incx, incy))) return
     call fortnum_dgemv(trans, m, n, alpha, a, lda, x, incx, beta, y, incy)
 end subroutine dgemv
 
@@ -204,7 +204,7 @@ subroutine zgemv(trans, m, n, alpha, a, lda, x, incx, beta, y, incy)
     integer, intent(in) :: m, n, lda, incx, incy
     complex(dp), intent(in) :: alpha, beta, a(lda, *), x(*)
     complex(dp), intent(inout) :: y(*)
-    if (rejected('ZGEMV', gemv_info(trans, m, n, lda, incx, incy))) return
+    if (rejected('ZGEMV ', gemv_info(trans, m, n, lda, incx, incy))) return
     call fortnum_zgemv(trans, m, n, alpha, a, lda, x, incx, beta, y, incy)
 end subroutine zgemv
 
@@ -216,7 +216,7 @@ subroutine dsymv(uplo, n, alpha, a, lda, x, incx, beta, y, incy)
     integer, intent(in) :: n, lda, incx, incy
     real(dp), intent(in) :: alpha, beta, a(lda, *), x(*)
     real(dp), intent(inout) :: y(*)
-    if (rejected('DSYMV', symv_info(uplo, n, lda, incx, incy))) return
+    if (rejected('DSYMV ', symv_info(uplo, n, lda, incx, incy))) return
     call fortnum_dsymv(uplo, n, alpha, a, lda, x, incx, beta, y, incy)
 end subroutine dsymv
 
@@ -228,7 +228,7 @@ subroutine zhemv(uplo, n, alpha, a, lda, x, incx, beta, y, incy)
     integer, intent(in) :: n, lda, incx, incy
     complex(dp), intent(in) :: alpha, beta, a(lda, *), x(*)
     complex(dp), intent(inout) :: y(*)
-    if (rejected('ZHEMV', symv_info(uplo, n, lda, incx, incy))) return
+    if (rejected('ZHEMV ', symv_info(uplo, n, lda, incx, incy))) return
     call fortnum_zhemv(uplo, n, alpha, a, lda, x, incx, beta, y, incy)
 end subroutine zhemv
 
@@ -240,7 +240,7 @@ subroutine dtrsv(uplo, trans, diag, n, a, lda, x, incx)
     integer, intent(in) :: n, lda, incx
     real(dp), intent(in) :: a(lda, *)
     real(dp), intent(inout) :: x(*)
-    if (rejected('DTRSV', trsv_info(uplo, trans, diag, n, lda, incx))) return
+    if (rejected('DTRSV ', trsv_info(uplo, trans, diag, n, lda, incx))) return
     call fortnum_dtrsv(uplo, trans, diag, n, a, lda, x, incx)
 end subroutine dtrsv
 
@@ -252,7 +252,7 @@ subroutine ztrsv(uplo, trans, diag, n, a, lda, x, incx)
     integer, intent(in) :: n, lda, incx
     complex(dp), intent(in) :: a(lda, *)
     complex(dp), intent(inout) :: x(*)
-    if (rejected('ZTRSV', trsv_info(uplo, trans, diag, n, lda, incx))) return
+    if (rejected('ZTRSV ', trsv_info(uplo, trans, diag, n, lda, incx))) return
     call fortnum_ztrsv(uplo, trans, diag, n, a, lda, x, incx)
 end subroutine ztrsv
 
@@ -263,7 +263,7 @@ subroutine dger(m, n, alpha, x, incx, y, incy, a, lda)
     integer, intent(in) :: m, n, incx, incy, lda
     real(dp), intent(in) :: alpha, x(*), y(*)
     real(dp), intent(inout) :: a(lda, *)
-    if (rejected('DGER', ger_info(m, n, incx, incy, lda))) return
+    if (rejected('DGER  ', ger_info(m, n, incx, incy, lda))) return
     call fortnum_dger(m, n, alpha, x, incx, y, incy, a, lda)
 end subroutine dger
 
@@ -274,7 +274,7 @@ subroutine zgeru(m, n, alpha, x, incx, y, incy, a, lda)
     integer, intent(in) :: m, n, incx, incy, lda
     complex(dp), intent(in) :: alpha, x(*), y(*)
     complex(dp), intent(inout) :: a(lda, *)
-    if (rejected('ZGERU', ger_info(m, n, incx, incy, lda))) return
+    if (rejected('ZGERU ', ger_info(m, n, incx, incy, lda))) return
     call fortnum_zgeru(m, n, alpha, x, incx, y, incy, a, lda)
 end subroutine zgeru
 
@@ -285,7 +285,7 @@ subroutine zgerc(m, n, alpha, x, incx, y, incy, a, lda)
     integer, intent(in) :: m, n, incx, incy, lda
     complex(dp), intent(in) :: alpha, x(*), y(*)
     complex(dp), intent(inout) :: a(lda, *)
-    if (rejected('ZGERC', ger_info(m, n, incx, incy, lda))) return
+    if (rejected('ZGERC ', ger_info(m, n, incx, incy, lda))) return
     call fortnum_zgerc(m, n, alpha, x, incx, y, incy, a, lda)
 end subroutine zgerc
 
@@ -297,7 +297,7 @@ subroutine ztrsm(side, uplo, transa, diag, m, n, alpha, a, lda, b, ldb)
     integer, intent(in) :: m, n, lda, ldb
     complex(dp), intent(in) :: alpha, a(lda, *)
     complex(dp), intent(inout) :: b(ldb, *)
-    if (rejected('ZTRSM', trsm_info(side, uplo, transa, diag, m, n, lda, ldb))) return
+    if (rejected('ZTRSM ', trsm_info(side, uplo, transa, diag, m, n, lda, ldb))) return
     call fortnum_ztrsm(side, uplo, transa, diag, m, n, alpha, a, lda, b, ldb)
 end subroutine ztrsm
 
@@ -309,7 +309,7 @@ subroutine dtrmm(side, uplo, transa, diag, m, n, alpha, a, lda, b, ldb)
     integer, intent(in) :: m, n, lda, ldb
     real(dp), intent(in) :: alpha, a(lda, *)
     real(dp), intent(inout) :: b(ldb, *)
-    if (rejected('DTRMM', trsm_info(side, uplo, transa, diag, m, n, lda, ldb))) return
+    if (rejected('DTRMM ', trsm_info(side, uplo, transa, diag, m, n, lda, ldb))) return
     call fortnum_dtrmm(side, uplo, transa, diag, m, n, alpha, a, lda, b, ldb)
 end subroutine dtrmm
 
@@ -321,7 +321,7 @@ subroutine ztrmm(side, uplo, transa, diag, m, n, alpha, a, lda, b, ldb)
     integer, intent(in) :: m, n, lda, ldb
     complex(dp), intent(in) :: alpha, a(lda, *)
     complex(dp), intent(inout) :: b(ldb, *)
-    if (rejected('ZTRMM', trsm_info(side, uplo, transa, diag, m, n, lda, ldb))) return
+    if (rejected('ZTRMM ', trsm_info(side, uplo, transa, diag, m, n, lda, ldb))) return
     call fortnum_ztrmm(side, uplo, transa, diag, m, n, alpha, a, lda, b, ldb)
 end subroutine ztrmm
 
@@ -333,7 +333,7 @@ subroutine dsyrk(uplo, trans, n, k, alpha, a, lda, beta, c, ldc)
     integer, intent(in) :: n, k, lda, ldc
     real(dp), intent(in) :: alpha, beta, a(lda, *)
     real(dp), intent(inout) :: c(ldc, *)
-    if (rejected('DSYRK', rank_k_info(uplo, trans, n, k, lda, ldc, .false.))) return
+    if (rejected('DSYRK ', rank_k_info(uplo, trans, n, k, lda, ldc, .false.))) return
     call fortnum_dsyrk(uplo, trans, n, k, alpha, a, lda, beta, c, ldc)
 end subroutine dsyrk
 
@@ -358,7 +358,7 @@ subroutine zherk(uplo, trans, n, k, alpha, a, lda, beta, c, ldc)
     real(dp), intent(in) :: alpha, beta
     complex(dp), intent(in) :: a(lda, *)
     complex(dp), intent(inout) :: c(ldc, *)
-    if (rejected('ZHERK', rank_k_info(uplo, trans, n, k, lda, ldc, .true.))) return
+    if (rejected('ZHERK ', rank_k_info(uplo, trans, n, k, lda, ldc, .true.))) return
     call fortnum_zherk(uplo, trans, n, k, alpha, a, lda, beta, c, ldc)
 end subroutine zherk
 
@@ -369,7 +369,7 @@ subroutine dgesv(n, nrhs, a, lda, ipiv, b, ldb, info)
     real(dp), intent(inout) :: a(lda, *), b(ldb, *)
     integer, intent(out) :: ipiv(*), info
     call fortnum_dgesv(n, nrhs, a, lda, ipiv, b, ldb, info)
-    if (info < 0) call xerbla('DGESV', -info)
+    if (info < 0) call xerbla('DGESV ', -info)
 end subroutine dgesv
 
 subroutine zgesv(n, nrhs, a, lda, ipiv, b, ldb, info)
@@ -379,7 +379,7 @@ subroutine zgesv(n, nrhs, a, lda, ipiv, b, ldb, info)
     complex(dp), intent(inout) :: a(lda, *), b(ldb, *)
     integer, intent(out) :: ipiv(*), info
     call fortnum_zgesv(n, nrhs, a, lda, ipiv, b, ldb, info)
-    if (info < 0) call xerbla('ZGESV', -info)
+    if (info < 0) call xerbla('ZGESV ', -info)
 end subroutine zgesv
 
 subroutine dgetrf(m, n, a, lda, ipiv, info)
@@ -434,7 +434,7 @@ subroutine dpbsv(uplo, n, kd, nrhs, ab, ldab, b, ldb, info)
     real(dp), intent(inout) :: ab(ldab, *), b(ldb, *)
     integer, intent(out) :: info
     call fortnum_dpbsv(uplo, n, kd, nrhs, ab, ldab, b, ldb, info)
-    if (info < 0) call xerbla('DPBSV', -info)
+    if (info < 0) call xerbla('DPBSV ', -info)
 end subroutine dpbsv
 
 subroutine dpbtrf(uplo, n, kd, ab, ldab, info)
@@ -467,7 +467,7 @@ subroutine dgbsv(n, kl, ku, nrhs, ab, ldab, ipiv, b, ldb, info)
     real(dp), intent(inout) :: ab(ldab, *), b(ldb, *)
     integer, intent(out) :: ipiv(*), info
     call fortnum_dgbsv(n, kl, ku, nrhs, ab, ldab, ipiv, b, ldb, info)
-    if (info < 0) call xerbla('DGBSV', -info)
+    if (info < 0) call xerbla('DGBSV ', -info)
 end subroutine dgbsv
 
 subroutine zgbsv(n, kl, ku, nrhs, ab, ldab, ipiv, b, ldb, info)
@@ -477,7 +477,7 @@ subroutine zgbsv(n, kl, ku, nrhs, ab, ldab, ipiv, b, ldb, info)
     complex(dp), intent(inout) :: ab(ldab, *), b(ldb, *)
     integer, intent(out) :: ipiv(*), info
     call fortnum_zgbsv(n, kl, ku, nrhs, ab, ldab, ipiv, b, ldb, info)
-    if (info < 0) call xerbla('ZGBSV', -info)
+    if (info < 0) call xerbla('ZGBSV ', -info)
 end subroutine zgbsv
 
 subroutine dgbtrf(m, n, kl, ku, ab, ldab, ipiv, info)
@@ -555,7 +555,7 @@ subroutine dposv(uplo, n, nrhs, a, lda, b, ldb, info)
     real(dp), intent(inout) :: a(lda, *), b(ldb, *)
     integer, intent(out) :: info
     call fortnum_dposv(uplo, n, nrhs, a, lda, b, ldb, info)
-    if (info < 0) call xerbla('DPOSV', -info)
+    if (info < 0) call xerbla('DPOSV ', -info)
 end subroutine dposv
 
 subroutine zposv(uplo, n, nrhs, a, lda, b, ldb, info)
@@ -566,7 +566,7 @@ subroutine zposv(uplo, n, nrhs, a, lda, b, ldb, info)
     complex(dp), intent(inout) :: a(lda, *), b(ldb, *)
     integer, intent(out) :: info
     call fortnum_zposv(uplo, n, nrhs, a, lda, b, ldb, info)
-    if (info < 0) call xerbla('ZPOSV', -info)
+    if (info < 0) call xerbla('ZPOSV ', -info)
 end subroutine zposv
 
 subroutine dpstrf(uplo, n, a, lda, piv, rank, tol, work, info)
@@ -638,7 +638,7 @@ subroutine dgels(trans, m, n, nrhs, a, lda, b, ldb, work, lwork, info)
     real(dp), intent(out) :: work(*)
     integer, intent(out) :: info
     call fortnum_dgels(trans, m, n, nrhs, a, lda, b, ldb, work, lwork, info)
-    if (info < 0) call xerbla('DGELS', -info)
+    if (info < 0) call xerbla('DGELS ', -info)
 end subroutine dgels
 
 subroutine dsyev(jobz, uplo, n, a, lda, w, work, lwork, info)
@@ -650,7 +650,7 @@ subroutine dsyev(jobz, uplo, n, a, lda, w, work, lwork, info)
     real(dp), intent(out) :: w(*), work(*)
     integer, intent(out) :: info
     call fortnum_dsyev(jobz, uplo, n, a, lda, w, work, lwork, info)
-    if (info < 0) call xerbla('DSYEV', -info)
+    if (info < 0) call xerbla('DSYEV ', -info)
 end subroutine dsyev
 
 subroutine dsyevd(jobz, uplo, n, a, lda, w, work, lwork, iwork, liwork, info)
@@ -713,7 +713,7 @@ subroutine dgeev(jobvl, jobvr, n, a, lda, wr, wi, vl, ldvl, vr, ldvr, work, lwor
     real(dp), intent(out) :: wr(*), wi(*), vl(ldvl, *), vr(ldvr, *), work(*)
     integer, intent(out) :: info
     call fortnum_dgeev(jobvl, jobvr, n, a, lda, wr, wi, vl, ldvl, vr, ldvr, work, lwork, info)
-    if (info < 0) call xerbla('DGEEV', -info)
+    if (info < 0) call xerbla('DGEEV ', -info)
 end subroutine dgeev
 
 subroutine zgeev(jobvl, jobvr, n, a, lda, w, vl, ldvl, vr, ldvr, work, lwork, rwork, info)
@@ -726,7 +726,7 @@ subroutine zgeev(jobvl, jobvr, n, a, lda, w, vl, ldvl, vr, ldvr, work, lwork, rw
     real(dp), intent(out) :: rwork(*)
     integer, intent(out) :: info
     call fortnum_zgeev(jobvl, jobvr, n, a, lda, w, vl, ldvl, vr, ldvr, work, lwork, rwork, info)
-    if (info < 0) call xerbla('ZGEEV', -info)
+    if (info < 0) call xerbla('ZGEEV ', -info)
 end subroutine zgeev
 
 subroutine dgesvd(jobu, jobvt, m, n, a, lda, s, u, ldu, vt, ldvt, work, lwork, info)
@@ -817,7 +817,7 @@ subroutine dgtsv(n, nrhs, dl, d, du, b, ldb, info)
     real(dp), intent(inout) :: dl(*), d(*), du(*), b(ldb, *)
     integer, intent(out) :: info
     call fortnum_dgtsv(n, nrhs, dl, d, du, b, ldb, info)
-    if (info < 0) call xerbla('DGTSV', -info)
+    if (info < 0) call xerbla('DGTSV ', -info)
 end subroutine dgtsv
 
 subroutine zgtsv(n, nrhs, dl, d, du, b, ldb, info)
@@ -827,7 +827,7 @@ subroutine zgtsv(n, nrhs, dl, d, du, b, ldb, info)
     complex(dp), intent(inout) :: dl(*), d(*), du(*), b(ldb, *)
     integer, intent(out) :: info
     call fortnum_zgtsv(n, nrhs, dl, d, du, b, ldb, info)
-    if (info < 0) call xerbla('ZGTSV', -info)
+    if (info < 0) call xerbla('ZGTSV ', -info)
 end subroutine zgtsv
 
 subroutine zgecon(norm, n, a, lda, anorm, rcond, work, rwork, info)
@@ -876,7 +876,7 @@ subroutine dsygv(itype, jobz, uplo, n, a, lda, b, ldb, w, work, lwork, info)
     real(dp), intent(out) :: w(*)
     integer, intent(out) :: info
     call fortnum_dsygv(itype, jobz, uplo, n, a, lda, b, ldb, w, work, lwork, info)
-    if (info < 0) call xerbla('DSYGV', -info)
+    if (info < 0) call xerbla('DSYGV ', -info)
 end subroutine dsygv
 
 subroutine zheev(jobz, uplo, n, a, lda, w, work, lwork, rwork, info)
@@ -889,7 +889,7 @@ subroutine zheev(jobz, uplo, n, a, lda, w, work, lwork, rwork, info)
     real(dp), intent(inout) :: rwork(*)
     integer, intent(out) :: info
     call fortnum_zheev(jobz, uplo, n, a, lda, w, work, lwork, rwork, info)
-    if (info < 0) call xerbla('ZHEEV', -info)
+    if (info < 0) call xerbla('ZHEEV ', -info)
 end subroutine zheev
 
 subroutine zhegv(itype, jobz, uplo, n, a, lda, b, ldb, w, work, lwork, rwork, info)
@@ -902,7 +902,7 @@ subroutine zhegv(itype, jobz, uplo, n, a, lda, b, ldb, w, work, lwork, rwork, in
     real(dp), intent(inout) :: rwork(*)
     integer, intent(out) :: info
     call fortnum_zhegv(itype, jobz, uplo, n, a, lda, b, ldb, w, work, lwork, rwork, info)
-    if (info < 0) call xerbla('ZHEGV', -info)
+    if (info < 0) call xerbla('ZHEGV ', -info)
 end subroutine zhegv
 
 subroutine zggev(jobvl, jobvr, n, a, lda, b, ldb, alpha, beta, vl, ldvl, vr, ldvr, work, lwork, rwork, info)
@@ -915,7 +915,7 @@ subroutine zggev(jobvl, jobvr, n, a, lda, b, ldb, alpha, beta, vl, ldvl, vr, ldv
     real(dp), intent(out) :: rwork(*)
     integer, intent(out) :: info
     call fortnum_zggev(jobvl, jobvr, n, a, lda, b, ldb, alpha, beta, vl, ldvl, vr, ldvr, work, lwork, rwork, info)
-    if (info < 0) call xerbla('ZGGEV', -info)
+    if (info < 0) call xerbla('ZGGEV ', -info)
 end subroutine zggev
 
 subroutine zgesvd(jobu, jobvt, m, n, a, lda, s, u, ldu, vt, ldvt, work, lwork, rwork, info)
