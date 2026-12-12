@@ -203,7 +203,7 @@ contains
 
     subroutine check_query(n)
         integer, intent(in) :: n
-        real(dp) :: d(n), e(n), z(n, n), work(1)
+        real(dp) :: d(n), e(n), z(n, n), work(1), small(2)
         integer :: iwork(1), info
         call fortnum_dstedc('I', n, d, e, z, n, work, -1, iwork, -1, info)
         call require(info == 0 .and. nint(work(1)) == work_size(n) .and. iwork(1) == iwork_size(n), &
@@ -212,6 +212,15 @@ contains
         call require(info == -8, 'a short workspace is refused')
         call fortnum_dstedc('X', n, d, e, z, n, work, 1, iwork, 1, info)
         call require(info == -1, 'an unknown COMPZ is refused')
+        ! Up to N = 25 reference DSTEDC asks for 2(N-1) and 1 (its DERRST
+        ! error exits rely on that), so a short IWORK is argument 10.
+        call fortnum_dstedc('V', 2, d, e, z, n, work, -1, iwork, -1, info)
+        call require(info == 0 .and. nint(work(1)) == 2 .and. iwork(1) == 1, &
+            'small workspace query returns LAPACK''s sizes')
+        call fortnum_dstedc('V', 2, d, e, z, n, work, 1, iwork, 1, info)
+        call require(info == -8, 'a short small workspace is refused')
+        call fortnum_dstedc('V', 2, d, e, z, n, small, 2, iwork, 0, info)
+        call require(info == -10, 'a short small integer workspace is refused')
     end subroutine check_query
 
     integer function work_size(n)

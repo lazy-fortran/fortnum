@@ -70,6 +70,11 @@
             if (n <= 1 .or. icompz == 0) then
                 lwmin = 1
                 liwmin = 1
+            else if (n <= 25) then
+                ! Reference DSTEDC minima below its divide-and-conquer size
+                ! SMLSIZ = 25; this routine uses only work(1) and iwork(1).
+                lwmin = 2*(n - 1)
+                liwmin = 1
             else
                 lgn = ceiling(log(real(n, dp))/log(2.0_dp))
                 if (2**lgn < n) lgn = lgn + 1
