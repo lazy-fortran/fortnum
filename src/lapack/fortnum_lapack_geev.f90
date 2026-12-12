@@ -1372,7 +1372,7 @@ contains
         real(dp), intent(in) :: t(ldt, *)
         complex(dp), intent(in) :: lam
         complex(dp), intent(out) :: x(:)
-        real(dp) :: smin, bignum
+        real(dp) :: smin, bignum, s
         complex(dp) :: rhs(2), m(2, 2)
         integer :: r, b, c
         bignum = 1/(safmin*n/ulp)
@@ -1398,16 +1398,18 @@ contains
                 if (t(r, r - 1) /= 0) b = 2
             end if
             c = r - b + 1
-            rhs(1:b) = czero
+            call guard_update(x, maxval(sum(abs(t(c:r, r + 1:j + k - 1)), dim=2)), bignum)
             rhs(1:b) = -matmul(t(c:r, r + 1:j + k - 1), x(r + 1:j + k - 1))
             m(1:b, 1:b) = t(c:r, c:r)
             m(1, 1) = m(1, 1) - lam
             if (b == 2) m(2, 2) = m(2, 2) - lam
-            call solve_small(b, m, rhs, smin)
+            call solve_small(b, m, rhs, smin, bignum, s)
+            x = x*s
             x(c:r) = rhs(1:b)
             call rescale(x, bignum)
             r = c - 1
         end do
+        x = x/maxval(cabs1(x))
     end subroutine dtrevc_right
 
     ! Left eigenvector: (T^T - mu I) w = 0 by forward substitution
@@ -1416,7 +1418,7 @@ contains
         real(dp), intent(in) :: t(ldt, *)
         complex(dp), intent(in) :: mu
         complex(dp), intent(out) :: x(:)
-        real(dp) :: smin, bignum
+        real(dp) :: smin, bignum, s
         complex(dp) :: rhs(2), m(2, 2)
         integer :: r, b, e
         bignum = 1/(safmin*n/ulp)
@@ -1439,26 +1441,32 @@ contains
         do while (r <= n)
             b = block_size(n, t, ldt, r)
             e = r + b - 1
+            call guard_update(x, maxval(sum(abs(t(j:r - 1, r:e)), dim=1)), bignum)
             rhs(1:b) = -matmul(transpose(t(j:r - 1, r:e)), x(j:r - 1))
             m(1:b, 1:b) = transpose(t(r:e, r:e))
             m(1, 1) = m(1, 1) - mu
             if (b == 2) m(2, 2) = m(2, 2) - mu
-            call solve_small(b, m, rhs, smin)
+            call solve_small(b, m, rhs, smin, bignum, s)
+            x = x*s
             x(r:e) = rhs(1:b)
             call rescale(x, bignum)
             r = e + 1
         end do
+        x = x/maxval(cabs1(x))
     end subroutine dtrevc_left
 
     ! m x = rhs for b = 1 or 2 by Gaussian elimination with pivoting;
     ! pivots below smin are raised to smin
-    subroutine solve_small(b, m, rhs, smin)
+    subroutine solve_small(b, m, rhs, smin, bignum, scale)
         integer, intent(in) :: b
         complex(dp), intent(inout) :: m(2, 2), rhs(2)
-        real(dp), intent(in) :: smin
+        real(dp), intent(in) :: smin, bignum
+        real(dp), intent(out) :: scale
         complex(dp) :: f, tmp(2)
+        scale = 1
         if (b == 1) then
             if (abs(m(1, 1)) < smin) m(1, 1) = smin
+            call guard_division(rhs(1:1), m(1, 1), bignum, scale)
             rhs(1) = rhs(1)/m(1, 1)
             return
         end if
@@ -1475,9 +1483,47 @@ contains
         m(2, 2) = m(2, 2) - f*m(1, 2)
         rhs(2) = rhs(2) - f*rhs(1)
         if (abs(m(2, 2)) < smin) m(2, 2) = smin
+        call guard_division(rhs, m(2, 2), bignum, scale)
         rhs(2) = rhs(2)/m(2, 2)
-        rhs(1) = (rhs(1) - m(1, 2)*rhs(2))/m(1, 1)
+        if (cabs1(rhs(2)) > 1) then
+            if (cabs1(m(1, 2)) > bignum/cabs1(rhs(2))) then
+                f = 1/cabs1(rhs(2))
+                rhs = rhs*f
+                scale = scale*real(f, dp)
+            end if
+        end if
+        rhs(1) = rhs(1) - m(1, 2)*rhs(2)
+        call guard_division(rhs, m(1, 1), bignum, scale)
+        rhs(1) = rhs(1)/m(1, 1)
     end subroutine solve_small
+
+    ! Scale x to max |x_i| = 1 when an update with coefficient row sums up to
+    ! u could exceed bignum, as xLATRS does before each column update.
+    subroutine guard_update(x, u, bignum)
+        complex(dp), intent(inout) :: x(:)
+        real(dp), intent(in) :: u, bignum
+        real(dp) :: xmax
+        xmax = maxval(cabs1(x))
+        if (xmax > 1) then
+            if (u > bignum/xmax) x = x/xmax
+        end if
+    end subroutine guard_update
+
+    ! Scale rhs, and the accumulated scale, so that rhs/d stays below bignum
+    ! (the scale factor of xLALN2).
+    subroutine guard_division(rhs, d, bignum, scale)
+        complex(dp), intent(inout) :: rhs(:)
+        complex(dp), intent(in) :: d
+        real(dp), intent(in) :: bignum
+        real(dp), intent(inout) :: scale
+        real(dp) :: r, s
+        r = maxval(cabs1(rhs))
+        if (cabs1(d) < 1 .and. r > bignum*cabs1(d)) then
+            s = 1/r
+            rhs = rhs*s
+            scale = scale*s
+        end if
+    end subroutine guard_division
 
     ! keep the vector far from overflow; only its direction matters
     subroutine rescale(x, bignum)
@@ -1604,8 +1650,8 @@ contains
         integer, intent(in) :: n, ldt, j
         complex(dp), intent(in) :: t(ldt, *)
         complex(dp), intent(out) :: x(:)
-        real(dp) :: smin, bignum
-        complex(dp) :: d
+        real(dp) :: smin, bignum, s
+        complex(dp) :: d, rhs(1)
         integer :: r
         bignum = 1/(safmin*n/ulp)
         smin = max(ulp*cabs1(t(j, j)), safmin*n/ulp)
@@ -1614,9 +1660,15 @@ contains
         do r = j - 1, 1, -1
             d = t(r, r) - t(j, j)
             if (cabs1(d) < smin) d = smin
-            x(r) = -sum(t(r, r + 1:j)*x(r + 1:j))/d
+            call guard_update(x, sum(cabs1(t(r, r + 1:j))), bignum)
+            rhs = -sum(t(r, r + 1:j)*x(r + 1:j))
+            s = 1
+            call guard_division(rhs, d, bignum, s)
+            x = x*s
+            x(r) = rhs(1)/d
             call rescale(x, bignum)
         end do
+        x = x/maxval(cabs1(x))
     end subroutine ztrevc_right
 
     ! (T^H - conj(t(j,j)) I) w = 0
@@ -1624,8 +1676,8 @@ contains
         integer, intent(in) :: n, ldt, j
         complex(dp), intent(in) :: t(ldt, *)
         complex(dp), intent(out) :: x(:)
-        real(dp) :: smin, bignum
-        complex(dp) :: d
+        real(dp) :: smin, bignum, s
+        complex(dp) :: d, rhs(1)
         integer :: r
         bignum = 1/(safmin*n/ulp)
         smin = max(ulp*cabs1(t(j, j)), safmin*n/ulp)
@@ -1634,9 +1686,15 @@ contains
         do r = j + 1, n
             d = conjg(t(r, r) - t(j, j))
             if (cabs1(d) < smin) d = smin
-            x(r) = -sum(conjg(t(j:r - 1, r))*x(j:r - 1))/d
+            call guard_update(x, sum(cabs1(t(j:r - 1, r))), bignum)
+            rhs = -sum(conjg(t(j:r - 1, r))*x(j:r - 1))
+            s = 1
+            call guard_division(rhs, d, bignum, s)
+            x = x*s
+            x(r) = rhs(1)/d
             call rescale(x, bignum)
         end do
+        x = x/maxval(cabs1(x))
     end subroutine ztrevc_left
 
 end module fortnum_lapack_geev
