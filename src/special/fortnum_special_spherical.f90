@@ -7,6 +7,7 @@ module fortnum_special_spherical
     use, intrinsic :: ieee_arithmetic, only: &
         ieee_is_finite, ieee_quiet_nan, ieee_value
     use fortnum_kinds, only: dp
+    use fortnum_special_lgamma, only: log_gamma_r
     use fortnum_special_legendre, only: &
         legendre_p, legendre_p_derivative
     implicit none
@@ -212,7 +213,7 @@ contains
         integer, intent(in) :: integer_value
         real(dp) :: value
 
-        value = log_gamma(real(integer_value + 1, dp))
+        value = log_gamma_r(real(integer_value + 1, dp))
     end function log_factorial
 
     pure elemental function valid_product_indices( &

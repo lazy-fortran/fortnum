@@ -23,6 +23,7 @@ module fortnum_special_gamma
     !   series expansion converges for x < a+1; continued fraction for x >= a+1.
     !
     use, intrinsic :: iso_fortran_env, only: dp => real64
+    use fortnum_special_lgamma, only: log_gamma_r
     use, intrinsic :: ieee_arithmetic, only: ieee_positive_inf, ieee_value
     implicit none
     private
@@ -186,7 +187,7 @@ contains
             term  = term * x / (a + real(n, dp))
             total = total + term
             if (abs(term) < abs(total) * epsilon(1.0_dp)) then
-                p = total * exp(-x + a * log(x) - log_gamma(a))
+                p = total * exp(-x + a * log(x) - log_gamma_r(a))
                 return
             end if
         end do
@@ -219,7 +220,7 @@ contains
             del = d * c
             h   = h * del
             if (abs(del - 1.0_dp) < epsilon(1.0_dp)) then
-                q = h * exp(-x + a * log(x) - log_gamma(a))
+                q = h * exp(-x + a * log(x) - log_gamma_r(a))
                 return
             end if
         end do

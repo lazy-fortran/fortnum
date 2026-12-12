@@ -96,7 +96,9 @@ module fortnum_blas
     !> FORTNUM_BLAS_PROFILE set: per-thread wall time in packing B, packing A,
     !> kernel with C update, and barriers, printed after each GEMM.
     logical, save :: profile = .false.
-    logical, save :: tile_ready = .false.
+    !> 1 once the tile fields are set; read atomically outside the critical
+    !> section, with a flush ordering it against those fields.
+    integer, save :: tile_ready = 0
     integer, save :: tile_mr = 0, tile_nr = 0, tile_isa = 0
     procedure(tile_kernel), pointer, save :: tile => null()
     !> The same tile adding to C in place, used for full tiles.
@@ -123,10 +125,15 @@ contains
     subroutine select_tile()
         integer(c_int32_t) :: mr, nr, isa
         type(c_funptr) :: kernel, update, strided_update, strided_acc, bstrided_update, bstrided_acc
-        integer :: status
-        if (tile_ready) return
+        integer :: status, ready
+        !$omp atomic read
+        ready = tile_ready
+        if (ready == 1) then
+            !$omp flush
+            return
+        end if
         !$omp critical (fortnum_blas_tile_selection)
-        if (.not. tile_ready) then
+        if (tile_ready == 0) then
             kernel = fortnum_blas_dtile(mr, nr, isa, update, strided_update, strided_acc, &
                 bstrided_update, bstrided_acc)
             if (.not. c_associated(kernel)) &
@@ -152,7 +159,9 @@ contains
             end if
             call get_environment_variable('FORTNUM_BLAS_PROFILE', status=status)
             profile = status == 0
-            tile_ready = .true.
+            !$omp flush
+            !$omp atomic write
+            tile_ready = 1
         end if
         !$omp end critical (fortnum_blas_tile_selection)
     end subroutine select_tile
