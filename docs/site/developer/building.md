@@ -48,6 +48,21 @@ built, and tests with `real128` reference data are reported by CTest as
 disabled. gfortran and ifx build the full library. fpm has no per-compiler source
 selection and always builds everything.
 
+### Reference-LAPACK test suite
+
+```sh
+test/netlib/run_netlib.sh build
+```
+
+downloads Reference-LAPACK 3.12.1 (pinned by SHA256) into `build/netlib` and
+runs its BLAS and LAPACK tests twice: with the reference library alone, and
+with `fortnum_lapack77` linked ahead of it, in double and double-complex
+precision. Routines that fortnum does not provide come from the reference
+library. The script lists the failure lines that only the fortnum run shows
+and exits with status 1 if there are any. Failures shared with the reference
+library are known defects of the reference library or of its tests on that
+compiler, not of fortnum.
+
 ## WebAssembly
 
 fortnum and its test suite build for WebAssembly (wasm32) with LFortran and
