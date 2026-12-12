@@ -49,6 +49,8 @@ add_test(
     COMMAND "${CMAKE_COMMAND}"
         "-DFORTNUM_SOURCE_DIR=${PROJECT_SOURCE_DIR}"
         "-DTEST_BINARY_ROOT=${PROJECT_BINARY_DIR}/gpu-backend-configure"
+        "-DTEST_Fortran_COMPILER=${CMAKE_Fortran_COMPILER}"
+        "-DTEST_C_COMPILER=${CMAKE_C_COMPILER}"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_gpu_backend_configure.cmake")
 
 add_test(
@@ -56,6 +58,8 @@ add_test(
     COMMAND "${CMAKE_COMMAND}"
         "-DFORTNUM_SOURCE_DIR=${PROJECT_SOURCE_DIR}"
         "-DTEST_BINARY_ROOT=${PROJECT_BINARY_DIR}/gpu-backend-configure"
+        "-DTEST_Fortran_COMPILER=${CMAKE_Fortran_COMPILER}"
+        "-DTEST_C_COMPILER=${CMAKE_C_COMPILER}"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_host_only_cxx_link.cmake")
 
 add_test(

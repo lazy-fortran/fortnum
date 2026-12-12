@@ -5,6 +5,15 @@ if(NOT DEFINED TEST_BINARY_ROOT)
     message(FATAL_ERROR "TEST_BINARY_ROOT is required")
 endif()
 
+# The outer build's compilers, not the first ones on PATH.
+set(outer_compilers)
+if(DEFINED TEST_Fortran_COMPILER)
+    list(APPEND outer_compilers "-DCMAKE_Fortran_COMPILER=${TEST_Fortran_COMPILER}")
+endif()
+if(DEFINED TEST_C_COMPILER)
+    list(APPEND outer_compilers "-DCMAKE_C_COMPILER=${TEST_C_COMPILER}")
+endif()
+
 function(check_configure label expected_result expected_text)
     set(build_dir "${TEST_BINARY_ROOT}/${label}")
     execute_process(
@@ -13,6 +22,7 @@ function(check_configure label expected_result expected_text)
             -B "${build_dir}"
             -DFORTNUM_BUILD_TESTING=OFF
             -DFORTNUM_BUILD_EXAMPLES=OFF
+            ${outer_compilers}
             ${ARGN}
         RESULT_VARIABLE result
         OUTPUT_VARIABLE output
