@@ -183,7 +183,6 @@ contains
         complex(dp), intent(in) :: a(lda, *)
         complex(dp), intent(inout) :: c(ldc, *)
         logical :: upper, notrans
-        integer :: j
 
         upper = flag(uplo, 'U', 'L', 'ZHERK', 1)
         select case (trans)
@@ -198,13 +197,9 @@ contains
         if (k < 0) call argument_error('ZHERK', 4)
         if (lda < max(1, merge(n, k, notrans))) call argument_error('ZHERK', 7)
         if (ldc < max(1, n)) call argument_error('ZHERK', 10)
-        if (n == 0) return
-        if ((alpha == 0 .or. k == 0) .and. beta == 1) then
-            do j = 1, n
-                c(j, j) = cmplx(real(c(j, j), dp), 0.0_dp, dp)
-            end do
-            return
-        end if
+        ! Reference ZHERK leaves C untouched here, also an imaginary diagonal;
+        ! the RFP routine ZHFRK relies on that.
+        if (n == 0 .or. ((alpha == 0 .or. k == 0) .and. beta == 1)) return
         call tri(1, n)
 
     contains
