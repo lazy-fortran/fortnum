@@ -45,6 +45,7 @@ program test_fortnum_blas3
         call check_herk(uplos(iu), 'N', 140, 21)
         call check_herk(uplos(iu), 'C', 9, 30)
     end do
+    call check_herk_identity()
     print '(a)', 'level-3 BLAS match quad precision'
 
 contains
@@ -296,5 +297,19 @@ contains
             if (aimag(c(j, j)) /= 0) error stop 'zherk diagonal not real'
         end do
     end subroutine check_herk
+
+    ! alpha = 0 or k = 0 with beta = 1 is a quick return in reference ZHERK:
+    ! C stays as it is, an imaginary diagonal included.
+    subroutine check_herk_identity()
+        complex(dp) :: a(3, 2), c(3, 3), c0(3, 3)
+        integer :: i, j
+        a = (1.0_dp, -2.0_dp)
+        c0 = reshape([((cmplx(i, -j, dp), i=1, 3), j=1, 3)], [3, 3])
+        c = c0
+        call fortnum_zherk('U', 'N', 3, 2, 0.0_dp, a, 3, 1.0_dp, c, 3)
+        if (any(c /= c0)) error stop 'zherk alpha = 0, beta = 1 changed C'
+        call fortnum_zherk('L', 'N', 3, 0, 2.0_dp, a, 3, 1.0_dp, c, 3)
+        if (any(c /= c0)) error stop 'zherk k = 0, beta = 1 changed C'
+    end subroutine check_herk_identity
 
 end program test_fortnum_blas3
