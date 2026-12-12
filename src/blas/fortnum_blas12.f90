@@ -205,45 +205,66 @@ contains
     end function fortnum_dzasum
 
     real(dp) function fortnum_dnrm2(n, x, incx) result(norm)
+        use, intrinsic :: ieee_arithmetic, only: ieee_value, ieee_positive_inf
         integer, intent(in) :: n, incx
         real(dp), intent(in) :: x(*)
         real(dp) :: scale, ssq, v
-        integer :: i
+        integer :: i, ix
+        logical :: infinite
         norm = 0
-        if (n <= 0 .or. incx <= 0) return
+        if (n <= 0) return
         scale = 0
         ssq = 1
-        do i = 1, 1 + (n - 1)*incx, incx
-            v = abs(x(i))
-            if (v /= 0) call accumulate(v, scale, ssq)
+        infinite = .false.
+        ! Reference BLAS 3.10: a negative incx walks the same elements backwards.
+        ix = merge(1 - (n - 1)*incx, 1, incx < 0)
+        do i = 1, n
+            v = abs(x(ix))
+            ix = ix + incx
             if (v /= v) then
                 norm = v
                 return
             end if
+            if (v > huge(v)) then
+                infinite = .true.
+            else if (v /= 0) then
+                call accumulate(v, scale, ssq)
+            end if
         end do
         norm = scale*sqrt(ssq)
+        if (infinite) norm = ieee_value(norm, ieee_positive_inf)
     end function fortnum_dnrm2
 
     real(dp) function fortnum_dznrm2(n, x, incx) result(norm)
+        use, intrinsic :: ieee_arithmetic, only: ieee_value, ieee_positive_inf
         integer, intent(in) :: n, incx
         complex(dp), intent(in) :: x(*)
         real(dp) :: scale, ssq, v
-        integer :: i, part
+        integer :: i, ix, part
+        logical :: infinite
         norm = 0
-        if (n <= 0 .or. incx <= 0) return
+        if (n <= 0) return
         scale = 0
         ssq = 1
-        do i = 1, 1 + (n - 1)*incx, incx
+        infinite = .false.
+        ix = merge(1 - (n - 1)*incx, 1, incx < 0)
+        do i = 1, n
             do part = 1, 2
-                v = abs(merge(real(x(i), dp), aimag(x(i)), part == 1))
-                if (v /= 0) call accumulate(v, scale, ssq)
+                v = abs(merge(real(x(ix), dp), aimag(x(ix)), part == 1))
                 if (v /= v) then
                     norm = v
                     return
                 end if
+                if (v > huge(v)) then
+                    infinite = .true.
+                else if (v /= 0) then
+                    call accumulate(v, scale, ssq)
+                end if
             end do
+            ix = ix + incx
         end do
         norm = scale*sqrt(ssq)
+        if (infinite) norm = ieee_value(norm, ieee_positive_inf)
     end function fortnum_dznrm2
 
     pure subroutine accumulate(v, scale, ssq)
