@@ -1,0 +1,50 @@
+# Nightly full test suite built with -fcheck=all (bounds, pointers, array
+# temporaries, recursion), skipped while main is unchanged since its last pass.
+name: fcheck
+on:
+  schedule:
+    - cron: '47 2 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fcheck:
+    runs-on: ubuntu-latest
+    container: gcc:16
+    timeout-minutes: 120
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Passed on this commit
+        id: passed
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: fcheck-passed
+          key: fcheck-passed-${{ github.sha }}
+          lookup-only: true
+      - name: Packages
+        if: steps.passed.outputs.cache-hit != 'true'
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends cmake ninja-build python3 > /dev/null
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.passed.outputs.cache-hit != 'true'
+        with:
+          persist-credentials: false
+      - name: Checked build and tests
+        if: steps.passed.outputs.cache-hit != 'true'
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_Fortran_FLAGS="-fcheck=all -fbacktrace -g -O1"
+          cmake --build build -j "$(nproc)"
+          ctest --test-dir build -j "$(nproc)" --timeout 900 --output-on-failure
+          mkdir -p fcheck-passed
+      - name: Record the pass
+        if: steps.passed.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: fcheck-passed
+          key: fcheck-passed-${{ github.sha }}
