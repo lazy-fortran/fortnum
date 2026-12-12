@@ -1,0 +1,49 @@
+# Nightly discharge of the Why3 obligations on the DOP853 tableau
+# (why3/discharge.sh): the committed theory must match the tableau and every
+# goal must be Valid. Skipped while main is unchanged since its last pass.
+name: why3
+on:
+  schedule:
+    - cron: '7 3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  why3:
+    runs-on: ubuntu-latest
+    container: gcc:16
+    timeout-minutes: 30
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Passed on this commit
+        id: passed
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: why3-passed
+          key: why3-passed-${{ github.sha }}
+          lookup-only: true
+      - name: Packages
+        if: steps.passed.outputs.cache-hit != 'true'
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends why3 z3 python3 > /dev/null
+          why3 config detect
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.passed.outputs.cache-hit != 'true'
+        with:
+          persist-credentials: false
+      - name: Discharge
+        if: steps.passed.outputs.cache-hit != 'true'
+        run: |
+          why3/discharge.sh
+          mkdir -p why3-passed
+      - name: Record the pass
+        if: steps.passed.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: why3-passed
+          key: why3-passed-${{ github.sha }}
