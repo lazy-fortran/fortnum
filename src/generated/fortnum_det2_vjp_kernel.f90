@@ -7,6 +7,14 @@
 !   "n_emit": {"flops": 6, "instructions": 6},
 !   "gaps": {"generator": 0}
 ! }
+! checks: {
+!   "readback": {
+!     "ba": "exact",
+!     "bb": "exact",
+!     "bc": "exact",
+!     "bd": "exact"
+!   }
+! }
 
 module fortnum_generated_det2_vjp
     implicit none

@@ -7,6 +7,12 @@
 !   "n_emit": {"flops": 19, "instructions": 19},
 !   "gaps": {"generator": 0}
 ! }
+! checks: {
+!   "readback": {
+!     "ynew": "exact",
+!     "yerror": "probe"
+!   }
+! }
 
 module fortnum_generated_rk54_ck_finish
     implicit none

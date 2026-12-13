@@ -7,6 +7,15 @@
 !   "n_emit": {"flops": 27, "instructions": 27},
 !   "gaps": {"generator": -9}
 ! }
+! checks: {
+!   "readback": {
+!     "value": "probe",
+!     "adjoint1": "exact",
+!     "adjoint2": "exact",
+!     "adjoint3": "exact",
+!     "adjoint4": "exact"
+!   }
+! }
 
 module fortnum_generated_multi_input_p4_vjp
     implicit none

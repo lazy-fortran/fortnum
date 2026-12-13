@@ -7,6 +7,18 @@
 !   "n_emit": {"flops": 72, "instructions": 72},
 !   "gaps": {"generator": 0}
 ! }
+! checks: {
+!   "readback": {
+!     "lower": "exact",
+!     "upper": "exact",
+!     "tlower": "probe",
+!     "tupper": "probe",
+!     "ar": "exact",
+!     "atheta": "probe",
+!     "aleft": "probe",
+!     "aright": "probe"
+!   }
+! }
 
 module fortnum_eigen_temple_products_dp_kernel
     implicit none

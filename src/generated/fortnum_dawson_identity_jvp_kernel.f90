@@ -7,6 +7,11 @@
 !   "n_emit": {"flops": 10, "instructions": 10},
 !   "gaps": {"generator": 0}
 ! }
+! checks: {
+!   "readback": {
+!     "jvp": "exact"
+!   }
+! }
 
 module fortnum_generated_dawson_identity_jvp
     implicit none

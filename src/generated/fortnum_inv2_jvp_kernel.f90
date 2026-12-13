@@ -7,6 +7,14 @@
 !   "n_emit": {"flops": 60, "instructions": 60},
 !   "gaps": {"generator": 0}
 ! }
+! checks: {
+!   "readback": {
+!     "w1": "exact",
+!     "w2": "exact",
+!     "w3": "exact",
+!     "w4": "exact"
+!   }
+! }
 
 module fortnum_generated_inv2_jvp
     implicit none

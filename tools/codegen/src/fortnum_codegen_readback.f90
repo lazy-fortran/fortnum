@@ -20,7 +20,7 @@ module fortnum_codegen_readback
     implicit none
     private
 
-    public :: check_emitted, verify_emitted
+    public :: check_emitted, verified, record_checks
     public :: check_emitted_table, verify_emitted_table
     public :: check_emitted_constants, verify_emitted_constants
     public :: READBACK_FAILED, READBACK_EXACT, READBACK_PROBE
@@ -37,15 +37,20 @@ module fortnum_codegen_readback
 contains
 
     !> Fail the generator unless every root reads back from the emitted
-    !> source text `code`, exactly as it is written to the generated file. The
-    !> text is checked on its own because one generated file may hold several
-    !> kernels whose temporaries share names.
-    subroutine verify_emitted(code, spec, roots)
+    !> source text `code`, exactly as it is written to the generated file, and
+    !> return the text with the result recorded in its manifest. The text is
+    !> checked on its own because one generated file may hold several kernels
+    !> whose temporaries share names.
+    function verified(code, spec, roots) result(new_code)
         character(*), intent(in) :: code
         type(kernel_spec_t), intent(in) :: spec
         type(expr_t), intent(in) :: roots(:)
-        integer :: strength, unit
+        character(:), allocatable :: new_code
+        integer :: strength, unit, k
+        integer, allocatable :: per_root(:)
+        type(str_t), allocatable :: targets(:), results(:)
         character(:), allocatable :: message, path
+        logical :: ok
 
         path = scratch_path(chars(spec%name))
         open (newunit=unit, file=path, status="replace", action="write")
@@ -55,14 +60,85 @@ contains
             write (unit, "(a)") code
         end if
         close (unit)
-        call check_emitted(path, spec, roots, strength, message)
+        call check_emitted(path, spec, roots, strength, message, per_root)
         open (newunit=unit, file=path, status="old")
         close (unit, status="delete")
         if (strength == READBACK_FAILED) then
             write (*, "(a)") "readback of "//chars(spec%name)//" failed: "//message
             error stop 1
         end if
-    end subroutine verify_emitted
+        call output_targets(spec, size(roots), targets, ok, message)
+        allocate (results(size(roots)))
+        do k = 1, size(roots)
+            results(k) = str(merge("exact", "probe", per_root(k) == READBACK_EXACT))
+        end do
+        new_code = insert_checks_block(code, checks_block_text(targets, results))
+    end function verified
+
+    !> The readback result as a manifest block beside the cost block: one
+    !> entry per checked symbol, "exact" or "probe". A symbol that was not
+    !> checked has no entry.
+    function checks_block_text(symbols, results) result(text)
+        type(str_t), intent(in) :: symbols(:), results(:)
+        character(:), allocatable :: text
+        integer :: k
+
+        text = '! checks: {'//achar(10)//'!   "readback": {'//achar(10)
+        do k = 1, size(symbols)
+            text = text//'!     "'//chars(symbols(k))//'": "'//chars(results(k))//'"'
+            if (k < size(symbols)) text = text//","
+            text = text//achar(10)
+        end do
+        text = text//'!   }'//achar(10)//'! }'//achar(10)
+    end function checks_block_text
+
+    !> After the cost block, or after the "Regenerate with:" line where there
+    !> is none, so that the manifest stays one comment block.
+    function insert_checks_block(code, block) result(new_code)
+        character(*), intent(in) :: code, block
+        character(:), allocatable :: new_code
+        integer :: pos, line_end
+
+        pos = index(code, "! cost: {")
+        if (pos > 0) then
+            pos = pos + index(code(pos:), achar(10)//"! }"//achar(10))
+        else
+            pos = index(code, "! Regenerate with:")
+        end if
+        line_end = 0
+        if (pos > 0) line_end = index(code(pos:), achar(10))
+        if (line_end == 0) then
+            new_code = code
+            return
+        end if
+        line_end = pos + line_end - 1
+        new_code = code(:line_end)//block//code(line_end + 1:)
+    end function insert_checks_block
+
+    !> Record exact readback of `symbols` in the manifest of the file at `path`.
+    subroutine record_checks(path, symbols)
+        character(*), intent(in) :: path
+        type(str_t), intent(in) :: symbols(:)
+        character(:), allocatable :: code
+        type(str_t), allocatable :: results(:)
+        integer :: unit, bytes, k
+
+        open (newunit=unit, file=path, status="old", action="read", access="stream", &
+            form="unformatted")
+        inquire (unit=unit, size=bytes)
+        allocate (character(len=bytes) :: code)
+        read (unit) code
+        close (unit)
+        allocate (results(size(symbols)))
+        do k = 1, size(symbols)
+            results(k) = str("exact")
+        end do
+        code = insert_checks_block(code, checks_block_text(symbols, results))
+        open (newunit=unit, file=path, status="replace", action="write", access="stream", &
+            form="unformatted")
+        write (unit) code
+        close (unit)
+    end subroutine record_checks
 
     !> FORTNUM_CODEGEN_READBACK_MUTATE=1 makes the check read a copy of the
     !> source whose first output is scaled by 3/2, so that every generator can
@@ -135,12 +211,13 @@ contains
     !> Read back the assignment to each output of `spec` in `path`, substitute
     !> the CSE temporaries the emitter introduced and compare with `roots`.
     !> `strength` is the weakest result over all roots.
-    subroutine check_emitted(path, spec, roots, strength, message)
+    subroutine check_emitted(path, spec, roots, strength, message, per_root)
         character(*), intent(in) :: path
         type(kernel_spec_t), intent(in) :: spec
         type(expr_t), intent(in) :: roots(:)
         integer, intent(out) :: strength
         character(:), allocatable, intent(out) :: message
+        integer, allocatable, intent(out), optional :: per_root(:)
         type(str_t), allocatable :: lines(:), targets(:), kept(:), used(:), names(:)
         type(expr_t) :: back
         logical :: ok, clean
@@ -148,6 +225,10 @@ contains
 
         strength = READBACK_FAILED
         allocate (used(0))
+        if (present(per_root)) then
+            allocate (per_root(size(roots)))
+            per_root = READBACK_EXACT
+        end if
         call output_targets(spec, size(roots), targets, ok, message)
         if (.not. ok) return
         call logical_lines(path, lines, n, ok, message)
@@ -174,6 +255,7 @@ contains
                 return
             end if
             strength = READBACK_PROBE
+            if (present(per_root)) per_root(k) = READBACK_PROBE
         end do
         ! A scalar argument that no emitted expression reads is a wrong
         ! signature, the symptom of the str_t reshape defect of #65.

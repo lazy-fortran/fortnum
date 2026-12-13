@@ -7,6 +7,15 @@
 !   "n_emit": {"flops": 0, "instructions": 0},
 !   "gaps": {"generator": 0}
 ! }
+! checks: {
+!   "readback": {
+!     "dop853_c": "exact",
+!     "dop853_b": "exact",
+!     "dop853_a": "exact",
+!     "dop853_e5": "exact",
+!     "dop853_e3": "exact"
+!   }
+! }
 !
 ! Derived, not transcribed. The four free nodes
 ! c7 = 1/4, c8 = 4/13, c10 = 3/5, c11 = 6/7 are the

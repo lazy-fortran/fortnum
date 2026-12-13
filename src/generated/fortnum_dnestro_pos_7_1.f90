@@ -7,6 +7,12 @@
 !   "n_emit": {"flops": 55, "instructions": 55},
 !   "gaps": {"generator": 0}
 ! }
+! checks: {
+!   "readback": {
+!     "value": "probe",
+!     "derivative": "probe"
+!   }
+! }
 
 module fortnum_dnestro_pos_7_1_m
     implicit none

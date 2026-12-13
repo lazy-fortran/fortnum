@@ -44,7 +44,10 @@ Kernels under `src/generated` are generated with
 [fortsym](https://github.com/lazy-fortran/fortsym) at the revisions in
 `tools/codegen/*.lock`. Each generator reads its output back with fortsym's
 Fortran parser and stops unless every emitted expression equals the one it
-was rendered from and every table constant is the intended double.
+was rendered from and every table constant is the intended double. The
+header manifest of each source records the result under `checks.readback`:
+`exact` when the expression reads back node for node, `probe` when it agrees
+in value at 64 fixed points.
 `tools/codegen/check_generated.sh` regenerates them and compares byte for
 byte, and `tools/codegen/check_readback_mutation.sh` shows that every
 generator rejects an altered expression or a constant one ulp off. [fortgen](https://github.com/lazy-fortran/fortgen)

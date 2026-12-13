@@ -7,6 +7,13 @@
 !   "n_emit": {"flops": 5, "instructions": 5},
 !   "gaps": {"generator": -3}
 ! }
+! checks: {
+!   "readback": {
+!     "residual": "exact",
+!     "f_x": "exact",
+!     "f_p_tp": "exact"
+!   }
+! }
 
 module fortnum_generated_implicit_root_residual
     implicit none

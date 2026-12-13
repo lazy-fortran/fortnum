@@ -7,6 +7,14 @@
 !   "n_emit": {"flops": 4, "instructions": 4},
 !   "gaps": {"generator": -4}
 ! }
+! checks: {
+!   "readback": {
+!     "jac_x(1,1)": "exact",
+!     "jac_x(1,2)": "exact",
+!     "jac_x(2,1)": "exact",
+!     "jac_x(2,2)": "exact"
+!   }
+! }
 
 module fortnum_generated_vector_root_residual_jacobian
     implicit none

@@ -7,6 +7,39 @@
 !   "n_emit": {"flops": 0, "instructions": 0},
 !   "gaps": {"generator": 0}
 ! }
+! checks: {
+!   "readback": {
+!     "ck_c2": "exact",
+!     "ck_c3": "exact",
+!     "ck_c4": "exact",
+!     "ck_c5": "exact",
+!     "ck_c6": "exact",
+!     "ck_a21": "exact",
+!     "ck_a31": "exact",
+!     "ck_a32": "exact",
+!     "ck_a41": "exact",
+!     "ck_a42": "exact",
+!     "ck_a43": "exact",
+!     "ck_a51": "exact",
+!     "ck_a52": "exact",
+!     "ck_a53": "exact",
+!     "ck_a54": "exact",
+!     "ck_a61": "exact",
+!     "ck_a62": "exact",
+!     "ck_a63": "exact",
+!     "ck_a64": "exact",
+!     "ck_a65": "exact",
+!     "ck_b1": "exact",
+!     "ck_b3": "exact",
+!     "ck_b4": "exact",
+!     "ck_b6": "exact",
+!     "ck_e1": "exact",
+!     "ck_e3": "exact",
+!     "ck_e4": "exact",
+!     "ck_e5": "exact",
+!     "ck_e6": "exact"
+!   }
+! }
 !
 ! Cash, Karp, ACM TOMS 16(3), 201-222 (1990). The
 ! order conditions were checked in exact arithmetic

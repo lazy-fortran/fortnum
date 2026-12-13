@@ -7,6 +7,16 @@
 !   "n_emit": {"flops": 8, "instructions": 8},
 !   "gaps": {"generator": -2}
 ! }
+! checks: {
+!   "readback": {
+!     "jac_x(1,1)": "exact",
+!     "jac_x(1,2)": "exact",
+!     "jac_x(2,1)": "exact",
+!     "jac_x(2,2)": "exact",
+!     "f_p_tp(1)": "exact",
+!     "f_p_tp(2)": "exact"
+!   }
+! }
 
 module fortnum_generated_vector_root_residual_jvp
     implicit none

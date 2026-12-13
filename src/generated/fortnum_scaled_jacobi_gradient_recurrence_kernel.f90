@@ -7,6 +7,13 @@
 !   "n_emit": {"flops": 70, "instructions": 70},
 !   "gaps": {"generator": 0}
 ! }
+! checks: {
+!   "readback": {
+!     "next": "probe",
+!     "next_x": "probe",
+!     "next_scale": "probe"
+!   }
+! }
 
 module fortnum_generated_scaled_jacobi_gradient_recurrence
     implicit none

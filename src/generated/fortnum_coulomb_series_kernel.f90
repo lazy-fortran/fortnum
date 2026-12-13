@@ -13,6 +13,12 @@ contains
 !   "n_emit": {"flops": 31, "instructions": 31},
 !   "gaps": {"generator": 0}
 ! }
+! checks: {
+!   "readback": {
+!     "fn": "exact",
+!     "vn": "probe"
+!   }
+! }
 
 pure subroutine coulomb_series_step(n, eta, rho, f1, f2, v1, v2, fn, vn)
     use, intrinsic :: iso_fortran_env, only: dp => real64

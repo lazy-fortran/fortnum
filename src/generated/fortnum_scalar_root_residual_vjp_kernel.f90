@@ -7,6 +7,13 @@
 !   "n_emit": {"flops": 5, "instructions": 5},
 !   "gaps": {"generator": -4}
 ! }
+! checks: {
+!   "readback": {
+!     "f_x": "exact",
+!     "f_p1_t_u": "exact",
+!     "f_p2_t_u": "exact"
+!   }
+! }
 
 module fortnum_generated_scalar_root_residual_vjp
     implicit none

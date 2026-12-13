@@ -16,7 +16,8 @@ program gen_dop853_tableau
         quad_text, quad_sub
     use dop853_construction, only: rk_dp8_t, rk_dormand_prince_8, &
         rk_dp8_error_weights, RK_DP8_OK, RK_DP8_STAGES
-    use fortnum_codegen_readback, only: verify_emitted_table
+    use fortsym_string, only: str
+    use fortnum_codegen_readback, only: verify_emitted_table, record_checks
     use fortnum_codegen_provenance, only: codegen_log, generated_path, cost_block_text, insert_cost_block
     implicit none
 
@@ -126,6 +127,8 @@ program gen_dop853_tableau
         [size(tableau%a)])))
     call verify_emitted_table(path, "dop853_e5", doubles(e5))
     call verify_emitted_table(path, "dop853_e3", doubles(e3))
+    call record_checks(path, [str("dop853_c"), str("dop853_b"), str("dop853_a"), &
+        str("dop853_e5"), str("dop853_e3")])
     call codegen_log("wrote "//path)
 
 contains

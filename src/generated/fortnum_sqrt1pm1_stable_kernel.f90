@@ -7,6 +7,11 @@
 !   "n_emit": {"flops": 5, "instructions": 5},
 !   "gaps": {"generator": 0}
 ! }
+! checks: {
+!   "readback": {
+!     "value": "exact"
+!   }
+! }
 
 module fortnum_generated_sqrt1pm1_stable
     implicit none

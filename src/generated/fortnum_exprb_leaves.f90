@@ -13,6 +13,11 @@ contains
 !   "n_emit": {"flops": 4, "instructions": 4},
 !   "gaps": {"generator": 0}
 ! }
+! checks: {
+!   "readback": {
+!     "factor": "exact"
+!   }
+! }
 
 pure elemental subroutine exprb_controller(error, factor)
     use, intrinsic :: iso_fortran_env, only: dp => real64

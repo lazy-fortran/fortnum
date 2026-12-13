@@ -7,6 +7,11 @@
 !   "n_emit": {"flops": 7, "instructions": 7},
 !   "gaps": {"generator": 0}
 ! }
+! checks: {
+!   "readback": {
+!     "ystage": "probe"
+!   }
+! }
 
 module fortnum_generated_rk54_ck_stage4
     implicit none
