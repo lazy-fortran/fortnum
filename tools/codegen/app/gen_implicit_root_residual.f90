@@ -8,7 +8,7 @@ program gen_implicit_root_residual
     use fortsym_engine, only: engine_result_t
     use fortsym_engine_symengine, only: symengine_engine_t, &
         make_symengine_engine
-    use fortnum_codegen_readback, only: verify_emitted
+    use fortnum_codegen_readback, only: verified
     use fortnum_codegen_provenance, only: codegen_log, codegen_log_count, &
         fortsym_revision, generated_path, cost_block_text, insert_cost_block
     implicit none
@@ -103,9 +103,9 @@ program gen_implicit_root_residual
     if (ios /= 0) error stop "cannot write "//output
     code = chars(emit_kernel(roots, spec))
     code = insert_cost_block(code, cost_block_text(symbolic_roots, roots))
+    code = verified(code, spec, roots)
     write (unit, "(a)") code(:len(code) - 1)
     close (unit)
-    call verify_emitted(code, spec, roots)
 
     operations = count_operations(roots)
     call codegen_log("wrote "//output)
@@ -285,9 +285,9 @@ contains
         product_code = chars(emit_kernel(product_roots, product_spec))
         product_code = insert_cost_block(product_code, &
             cost_block_text(product_symbolic, product_roots))
+        product_code = verified(product_code, product_spec, product_roots)
         write (product_unit, "(a)") product_code(:len(product_code) - 1)
         close (product_unit)
-        call verify_emitted(product_code, product_spec, product_roots)
         product_operations = count_operations(product_roots)
         call codegen_log("wrote "//generated_path(filename))
         call codegen_log_count( &

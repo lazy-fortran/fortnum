@@ -7,6 +7,16 @@
 !   "n_emit": {"flops": 123, "instructions": 123},
 !   "gaps": {"generator": 0}
 ! }
+! checks: {
+!   "readback": {
+!     "next": "probe",
+!     "next_x": "probe",
+!     "next_scale": "probe",
+!     "next_x_x": "probe",
+!     "next_x_scale": "probe",
+!     "next_scale_scale": "probe"
+!   }
+! }
 
 module fortnum_generated_scaled_jacobi_hessian_recurrence
     implicit none

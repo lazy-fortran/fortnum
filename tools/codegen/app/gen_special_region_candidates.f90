@@ -7,7 +7,7 @@ program gen_special_region_candidates
     use fortsym_kernel, only: kernel_spec_t, emit_kernel, KERNEL_SUBROUTINE
     use fortsym_engine, only: engine_result_t
     use fortsym_engine_symengine, only: symengine_engine_t, make_symengine_engine
-    use fortnum_codegen_readback, only: verify_emitted
+    use fortnum_codegen_readback, only: verified
     use fortnum_codegen_provenance, only: codegen_log, fortsym_revision, &
         generated_path, cost_block_text, insert_cost_block
     implicit none
@@ -79,9 +79,9 @@ contains
         if (ios /= 0) error stop "cannot write "//filename
         code = chars(emit_kernel(expressions, spec))
         code = insert_cost_block(code, cost_block_text(expressions, expressions))
+        code = verified(code, spec, expressions)
         write (unit, "(a)") code(:len(code) - 1)
         close (unit)
-        call verify_emitted(code, spec, expressions)
         call codegen_log("wrote "//generated_path(filename))
     end subroutine write_product
 

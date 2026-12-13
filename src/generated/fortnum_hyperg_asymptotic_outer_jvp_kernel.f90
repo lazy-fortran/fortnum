@@ -7,6 +7,11 @@
 !   "n_emit": {"flops": 16, "instructions": 16},
 !   "gaps": {"generator": 0}
 ! }
+! checks: {
+!   "readback": {
+!     "jvp": "exact"
+!   }
+! }
 
 module fortnum_generated_hyperg_asymptotic_outer_jvp
     implicit none

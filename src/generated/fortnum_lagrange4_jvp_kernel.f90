@@ -7,6 +7,12 @@
 !   "n_emit": {"flops": 101, "instructions": 101},
 !   "gaps": {"generator": 0}
 ! }
+! checks: {
+!   "readback": {
+!     "value": "probe",
+!     "jvp": "probe"
+!   }
+! }
 
 module fortnum_generated_lagrange4_jvp
     implicit none

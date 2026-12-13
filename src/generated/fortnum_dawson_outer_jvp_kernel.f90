@@ -7,6 +7,11 @@
 !   "n_emit": {"flops": 9, "instructions": 9},
 !   "gaps": {"generator": 0}
 ! }
+! checks: {
+!   "readback": {
+!     "jvp": "probe"
+!   }
+! }
 
 module fortnum_generated_dawson_outer_jvp
     implicit none

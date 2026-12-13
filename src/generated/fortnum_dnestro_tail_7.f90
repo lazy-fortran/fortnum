@@ -7,6 +7,12 @@
 !   "n_emit": {"flops": 2606, "instructions": 2606},
 !   "gaps": {"generator": 0}
 ! }
+! checks: {
+!   "readback": {
+!     "value": "exact",
+!     "derivative": "probe"
+!   }
+! }
 
 module fortnum_dnestro_tail_7_m
     implicit none

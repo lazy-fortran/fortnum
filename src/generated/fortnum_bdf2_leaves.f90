@@ -13,6 +13,13 @@ contains
 !   "n_emit": {"flops": 13, "instructions": 13},
 !   "gaps": {"generator": 0}
 ! }
+! checks: {
+!   "readback": {
+!     "alpha": "exact",
+!     "beta": "exact",
+!     "milne": "exact"
+!   }
+! }
 
 pure elemental subroutine bdf2_weights(h, ratio, alpha, beta, milne)
     use, intrinsic :: iso_fortran_env, only: dp => real64
@@ -37,6 +44,11 @@ end subroutine bdf2_weights
 !   "n_emit": {"flops": 9, "instructions": 9},
 !   "gaps": {"generator": 0}
 ! }
+! checks: {
+!   "readback": {
+!     "prediction": "exact"
+!   }
+! }
 
 pure elemental subroutine bdf_predict(h, ratio, y, previous, derivative, prediction)
     use, intrinsic :: iso_fortran_env, only: dp => real64
@@ -57,6 +69,11 @@ end subroutine bdf_predict
 !   "n_sym": {"flops": 3, "adds": 1, "muls": 2, "divs": 0, "transcendental": {}},
 !   "n_emit": {"flops": 3, "instructions": 3},
 !   "gaps": {"generator": 0}
+! }
+! checks: {
+!   "readback": {
+!     "error": "exact"
+!   }
 ! }
 
 pure elemental subroutine bdf_error(candidate, prediction, factor, error)

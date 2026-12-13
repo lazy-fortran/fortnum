@@ -7,6 +7,11 @@
 !   "n_emit": {"flops": 5, "instructions": 5},
 !   "gaps": {"generator": 0}
 ! }
+! checks: {
+!   "readback": {
+!     "jvp": "exact"
+!   }
+! }
 
 module fortnum_generated_bessel_outer_jvp
     implicit none

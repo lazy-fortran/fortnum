@@ -7,6 +7,11 @@
 !   "n_emit": {"flops": 37, "instructions": 37},
 !   "gaps": {"generator": 0}
 ! }
+! checks: {
+!   "readback": {
+!     "next": "probe"
+!   }
+! }
 
 module fortnum_generated_jacobi_recurrence
     implicit none

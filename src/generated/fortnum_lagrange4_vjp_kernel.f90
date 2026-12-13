@@ -7,6 +7,16 @@
 !   "n_emit": {"flops": 83, "instructions": 83},
 !   "gaps": {"generator": 0}
 ! }
+! checks: {
+!   "readback": {
+!     "value": "probe",
+!     "adjoint_x": "probe",
+!     "adjoint_y1": "probe",
+!     "adjoint_y2": "probe",
+!     "adjoint_y3": "probe",
+!     "adjoint_y4": "probe"
+!   }
+! }
 
 module fortnum_generated_lagrange4_vjp
     implicit none

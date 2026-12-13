@@ -7,6 +7,12 @@
 !   "n_emit": {"flops": 12, "instructions": 12},
 !   "gaps": {"generator": 0}
 ! }
+! checks: {
+!   "readback": {
+!     "value": "exact",
+!     "vjp": "probe"
+!   }
+! }
 
 module fortnum_generated_dawson_outer_value_vjp
     implicit none

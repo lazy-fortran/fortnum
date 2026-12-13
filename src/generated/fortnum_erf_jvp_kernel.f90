@@ -7,6 +7,11 @@
 !   "n_emit": {"flops": 7, "instructions": 7},
 !   "gaps": {"generator": 0}
 ! }
+! checks: {
+!   "readback": {
+!     "jvp(1)": "exact"
+!   }
+! }
 
 module fortnum_generated_erf_jvp
     implicit none

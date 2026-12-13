@@ -7,6 +7,11 @@
 !   "n_emit": {"flops": 9, "instructions": 9},
 !   "gaps": {"generator": -4}
 ! }
+! checks: {
+!   "readback": {
+!     "jvp": "exact"
+!   }
+! }
 
 module fortnum_generated_det2_jvp
     implicit none

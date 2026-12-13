@@ -7,6 +7,11 @@
 !   "n_emit": {"flops": 4, "instructions": 4},
 !   "gaps": {"generator": 0}
 ! }
+! checks: {
+!   "readback": {
+!     "rho": "exact"
+!   }
+! }
 
 module fortnum_eigen_radius_sp_kernel
     implicit none

@@ -7,6 +7,12 @@
 !   "n_emit": {"flops": 20, "instructions": 20},
 !   "gaps": {"generator": 0}
 ! }
+! checks: {
+!   "readback": {
+!     "value": "exact",
+!     "derivative": "probe"
+!   }
+! }
 
 module fortnum_dnestro_im_5_m
     implicit none

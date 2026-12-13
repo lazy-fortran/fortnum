@@ -8,7 +8,7 @@ program gen_eigen_bounds
     use fortsym_engine_symengine, only: symengine_engine_t, make_symengine_engine
     use fortsym_kernel, only: kernel_spec_t, emit_kernel, KERNEL_SUBROUTINE, &
                               PRECISION_REAL64, PRECISION_REAL32
-    use fortnum_codegen_readback, only: verify_emitted
+    use fortnum_codegen_readback, only: verified
     use fortnum_codegen_provenance, only: fortsym_revision, generated_path, &
                                           cost_block_text, insert_cost_block
     implicit none
@@ -116,8 +116,8 @@ contains
         code = chars(emit_kernel(expressions, spec))
         code = insert_cost_block(code, cost_block_text(expressions, expressions))
         open (newunit=unit, file=generated_path(name//'.f90'), status='replace')
+        code = verified(code, spec, expressions)
         write (unit, '(a)') code(:len(code) - 1)
         close (unit)
-        call verify_emitted(code, spec, expressions)
     end subroutine
 end program

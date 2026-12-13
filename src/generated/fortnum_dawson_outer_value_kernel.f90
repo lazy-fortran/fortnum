@@ -7,6 +7,11 @@
 !   "n_emit": {"flops": 3, "instructions": 3},
 !   "gaps": {"generator": 0}
 ! }
+! checks: {
+!   "readback": {
+!     "value": "exact"
+!   }
+! }
 
 module fortnum_generated_dawson_outer_value
     implicit none

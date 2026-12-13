@@ -7,6 +7,27 @@
 !   "n_emit": {"flops": 99, "instructions": 99},
 !   "gaps": {"generator": -21}
 ! }
+! checks: {
+!   "readback": {
+!     "value": "probe",
+!     "adjoint1": "exact",
+!     "adjoint2": "exact",
+!     "adjoint3": "exact",
+!     "adjoint4": "exact",
+!     "adjoint5": "exact",
+!     "adjoint6": "exact",
+!     "adjoint7": "exact",
+!     "adjoint8": "exact",
+!     "adjoint9": "exact",
+!     "adjoint10": "exact",
+!     "adjoint11": "exact",
+!     "adjoint12": "exact",
+!     "adjoint13": "exact",
+!     "adjoint14": "exact",
+!     "adjoint15": "exact",
+!     "adjoint16": "exact"
+!   }
+! }
 
 module fortnum_generated_multi_input_p16_vjp
     implicit none

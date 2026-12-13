@@ -7,6 +7,12 @@
 !   "n_emit": {"flops": 13, "instructions": 13},
 !   "gaps": {"generator": 0}
 ! }
+! checks: {
+!   "readback": {
+!     "lower": "exact",
+!     "upper": "exact"
+!   }
+! }
 
 module fortnum_eigen_temple_sp_kernel
     implicit none
