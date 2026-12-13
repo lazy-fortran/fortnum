@@ -38,6 +38,37 @@
 !     "ck_e4": "exact",
 !     "ck_e5": "exact",
 !     "ck_e6": "exact"
+!   },
+!   "correct_rounding": {
+!     "ck_c2": "certified",
+!     "ck_c3": "certified",
+!     "ck_c4": "certified",
+!     "ck_c5": "certified",
+!     "ck_c6": "certified",
+!     "ck_a21": "certified",
+!     "ck_a31": "certified",
+!     "ck_a32": "certified",
+!     "ck_a41": "certified",
+!     "ck_a42": "certified",
+!     "ck_a43": "certified",
+!     "ck_a51": "certified",
+!     "ck_a52": "certified",
+!     "ck_a53": "certified",
+!     "ck_a54": "certified",
+!     "ck_a61": "certified",
+!     "ck_a62": "certified",
+!     "ck_a63": "certified",
+!     "ck_a64": "certified",
+!     "ck_a65": "certified",
+!     "ck_b1": "certified",
+!     "ck_b3": "certified",
+!     "ck_b4": "certified",
+!     "ck_b6": "certified",
+!     "ck_e1": "certified",
+!     "ck_e3": "certified",
+!     "ck_e4": "certified",
+!     "ck_e5": "certified",
+!     "ck_e6": "certified"
 !   }
 ! }
 !

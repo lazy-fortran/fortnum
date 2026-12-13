@@ -15,6 +15,7 @@ program gen_rk54_cpu_tableau
     use fortsym_rk, only: butcher_t, rk_from_rows, rk_is_consistent, &
         rk_attains_order, rk_error_weights, rk_is_fsal, rk_is_zero
     use fortsym_string, only: str_t, str, chars
+    use fortnum_codegen_rounding, only: certify_rounding
     use fortnum_codegen_readback, only: verify_emitted_constants, record_checks
     use fortnum_codegen_provenance, only: codegen_log, generated_path, cost_block_text, insert_cost_block
     implicit none
@@ -92,7 +93,7 @@ program gen_rk54_cpu_tableau
     write (unit, "(a)") "end module fortnum_rk54_ck_tableau"
     close (unit)
     call verify_emitted_constants(path, names, doubles)
-    call record_checks(path, names)
+    call record_checks(path, names, rounded=.true.)
     call codegen_log("wrote "//path)
 
 contains
@@ -109,6 +110,7 @@ contains
 
         value = exact_to_real(exact_value, converted)
         if (.not. converted) error stop name//": not an exact rational"
+        call certify_rounding(exact_value, value, name)
         ! 17 significant digits round-trip an IEEE double exactly, so the
         ! emitted text names one specific double and not a nearby one. The
         ! field has to hold sign, digit, point, 17 digits, E, exponent sign and
