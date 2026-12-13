@@ -461,6 +461,11 @@ add_test(NAME fortnum_cholesky COMMAND test_fortnum_cholesky)
 add_executable(test_fortnum_krylov linalg/test_fortnum_krylov.f90)
 target_link_libraries(test_fortnum_krylov PRIVATE fortnum)
 add_test(NAME fortnum_krylov COMMAND test_fortnum_krylov)
+
+# Resolvent norms and pseudospectrum certificates against a dense SVD oracle.
+add_executable(test_fortnum_pseudospectra linalg/test_fortnum_pseudospectra.f90)
+target_link_libraries(test_fortnum_pseudospectra PRIVATE fortnum)
+add_test(NAME fortnum_pseudospectra COMMAND test_fortnum_pseudospectra)
 add_executable(test_fortnum_krylov_operator linalg/test_fortnum_krylov_operator.f90)
 target_link_libraries(test_fortnum_krylov_operator PRIVATE fortnum)
 add_test(NAME fortnum_krylov_operator COMMAND test_fortnum_krylov_operator)

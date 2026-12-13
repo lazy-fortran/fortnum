@@ -1021,6 +1021,16 @@ bounds. Zero selects observed matrix-free norm estimates.
 See [eigenproblem contracts](eigenproblems.html) for callbacks, scale estimation, soft locking, conditional
 bounds, memory, precision and failure semantics.
 
+For non-normal operators `fortnum_pseudospectra` certifies spectra beyond the
+eigenvalues. `resolvent_norm` estimates $\lVert (A-zI)^{-1}\rVert_2$ by
+Golub-Kahan-Lanczos through a caller's shifted solve and its adjoint, and
+returns the lower bound $\lVert R(z)x\rVert/\lVert x\rVert$ of its Ritz
+vector, so `lower >= 1/eps` proves $z \in \Lambda_\varepsilon(A)$.
+`pseudospectral_level` returns the backward error
+$\eta = \lVert Ax-\lambda x\rVert/\lVert x\rVert$ of a pair, which places
+$\lambda$ in $\Lambda_\eta(A)$. Bounds that exclude $z$ from a pseudospectrum
+are not offered.
+
 ## Context-carrying callbacks
 
 The scalar roots accept `scalar_root_function_t` or `scalar_root_derivative_t`
