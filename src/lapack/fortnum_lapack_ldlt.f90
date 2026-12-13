@@ -364,9 +364,21 @@ contains
         integer, intent(out) :: info
         logical :: upper
         integer :: k, kp, j
-        call check(uplo, n, lda, upper, info)
-        if (info == 0 .and. nrhs < 0) info = -3
-        if (info == 0 .and. ldb < max(1, n)) info = -8
+        ! DSYTRS numbers its arguments uplo, n, nrhs, a, lda, ..., so the
+        ! checks of fortnum_dsytrf do not apply.
+        upper = uplo == 'U' .or. uplo == 'u'
+        info = 0
+        if (.not. (upper .or. uplo == 'L' .or. uplo == 'l')) then
+            info = -1
+        else if (n < 0) then
+            info = -2
+        else if (nrhs < 0) then
+            info = -3
+        else if (lda < max(1, n)) then
+            info = -5
+        else if (ldb < max(1, n)) then
+            info = -8
+        end if
         if (info /= 0 .or. n == 0 .or. nrhs == 0) return
         if (upper) then
             ! U D Y = B, from the last column back

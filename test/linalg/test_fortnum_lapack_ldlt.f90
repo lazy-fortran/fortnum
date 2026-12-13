@@ -18,6 +18,7 @@ program test_fortnum_lapack_ldlt
     call panel_case(80, 16, 'U')
     call panel_case(10, 32, 'L')
     call singular_case()
+    call argument_numbers()
     print '(a)', 'LDL^T family matches quad precision'
 
 contains
@@ -150,5 +151,21 @@ contains
         call fortnum_dsytrf('L', 3, a, 3, ipiv, work, 1, info)
         call require(info == 2, 'dsytrf reports the first zero pivot block')
     end subroutine singular_case
+
+    ! DSYTRS numbers its arguments uplo, n, nrhs, a, lda, ipiv, b, ldb, so a
+    ! negative nrhs is argument 3 and a short lda argument 5.
+    subroutine argument_numbers()
+        real(dp) :: a(2, 2), b(2, 1)
+        integer :: ipiv(2), info
+        a = 0
+        b = 0
+        ipiv = [1, 2]
+        call fortnum_dsytrs('L', 2, -1, a, 2, ipiv, b, 2, info)
+        call require(info == -3, 'dsytrs reports nrhs as argument 3')
+        call fortnum_dsytrs('L', 2, 1, a, 1, ipiv, b, 2, info)
+        call require(info == -5, 'dsytrs reports lda as argument 5')
+        call fortnum_dsytrs('L', 2, 1, a, 2, ipiv, b, 1, info)
+        call require(info == -8, 'dsytrs reports ldb as argument 8')
+    end subroutine argument_numbers
 
 end program test_fortnum_lapack_ldlt

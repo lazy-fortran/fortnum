@@ -505,6 +505,10 @@ contains
             info = -8
         else if (.not. (nofact .or. equil) .and. index('NnRrCcBb', equed) == 0) then
             info = -10
+        else if (rowequ .and. n > 0 .and. minval(r(1:max(n, 1))) <= 0) then
+            info = -11
+        else if (colequ .and. n > 0 .and. minval(c(1:max(n, 1))) <= 0) then
+            info = -12
         else if (ldb < max(1, n)) then
             info = -14
         else if (ldx < max(1, n)) then
@@ -562,17 +566,18 @@ contains
         work(1) = rpvgrw
         if (rcond < UNIT_ROUNDOFF) info = n + 1
     contains
-        ! max |A(:, j)| / max |U(:, j)| over the first ncols columns, minimised
+        ! LAPACK's reciprocal pivot growth: the largest |A(i, j)| over the
+        ! first ncols columns divided by the largest |U(i, j)| of the leading
+        ! ncols x ncols upper triangle, 1 when U vanishes there.
         real(dp) function pivot_growth(ncols)
             integer, intent(in) :: ncols
             integer :: jj
-            real(dp) :: amaxj
-            pivot_growth = 1
+            umax = 0
             do jj = 1, ncols
-                amaxj = maxval(abs(a(1:n, jj)))
-                umax = maxval(abs(af(1:min(jj, n), jj)))
-                if (umax /= 0) pivot_growth = min(amaxj/umax, pivot_growth)
+                umax = max(umax, maxval(abs(af(1:jj, jj))))
             end do
+            pivot_growth = 1
+            if (umax /= 0) pivot_growth = maxval(abs(a(1:n, 1:ncols)))/umax
         end function pivot_growth
         real(dp) function colcnd_of()
             colcnd_of = minval(c(1:n))/maxval(c(1:n))
