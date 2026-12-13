@@ -7,6 +7,7 @@ program gen_determinant_products
         operation_count_t, KERNEL_SUBROUTINE
     use fortsym_engine, only: engine_result_t
     use fortsym_engine_symengine, only: symengine_engine_t, make_symengine_engine
+    use fortnum_codegen_readback, only: verify_emitted
     use fortnum_codegen_provenance, only: codegen_log, codegen_log_count, &
         fortsym_revision, generated_path, cost_block_text, insert_cost_block
     implicit none
@@ -133,6 +134,7 @@ contains
         code = insert_cost_block(code, cost_block_text(symbolic, roots))
         write (unit, "(a)") code(:len(code) - 1)
         close (unit)
+        call verify_emitted(code, spec, roots)
 
         call codegen_log("wrote "//path)
         call codegen_log_count("post-CSE structural operations: ", &
@@ -195,6 +197,7 @@ contains
         code = insert_cost_block(code, cost_block_text(symbolic, roots))
         write (unit, "(a)") code(:len(code) - 1)
         close (unit)
+        call verify_emitted(code, spec, roots)
 
         call codegen_log("wrote "//path)
         call codegen_log_count("post-CSE structural operations: ", &

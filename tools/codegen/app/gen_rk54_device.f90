@@ -19,6 +19,7 @@ program gen_rk54_device
     use fortsym_rk, only: butcher_t, rk_from_rows, rk_is_consistent, &
         rk_attains_order, rk_error_weights, rk_is_fsal, rk_is_zero
     use fortsym_string, only: str_t, str, chars, itoa
+    use fortnum_codegen_readback, only: verify_emitted
     use fortnum_codegen_provenance, only: codegen_log, generated_path, &
         cost_block_text, insert_cost_block
     implicit none
@@ -292,6 +293,7 @@ contains
         code = insert_cost_block(code, cost_block_text(roots, roots))
         write (unit, "(a)") code(:len(code) - 1)
         close (unit)
+        call verify_emitted(code, spec, roots)
         call codegen_log("wrote "//path)
     end subroutine write_kernel
 

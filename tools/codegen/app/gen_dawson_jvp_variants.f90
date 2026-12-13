@@ -7,6 +7,7 @@ program gen_dawson_jvp_variants
         operation_count_t, KERNEL_SUBROUTINE
     use fortsym_engine, only: engine_result_t, VERDICT_TRUE
     use fortsym_engine_symengine, only: symengine_engine_t, make_symengine_engine
+    use fortnum_codegen_readback, only: verify_emitted
     use fortnum_codegen_provenance, only: codegen_log, codegen_log_count, &
         fortsym_revision, generated_path, cost_block_text, insert_cost_block
     implicit none
@@ -122,6 +123,7 @@ contains
         code = insert_cost_block(code, cost_block_text([expression], [expression]))
         write (unit, "(a)") code(:len(code) - 1)
         close (unit)
+        call verify_emitted(code, spec, [expression])
 
         operations = count_operations([expression])
         call codegen_log("wrote "//path)

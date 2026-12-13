@@ -16,6 +16,7 @@ program gen_dop853_tableau
         quad_text, quad_sub
     use dop853_construction, only: rk_dp8_t, rk_dormand_prince_8, &
         rk_dp8_error_weights, RK_DP8_OK, RK_DP8_STAGES
+    use fortnum_codegen_readback, only: verify_emitted_table
     use fortnum_codegen_provenance, only: codegen_log, generated_path, cost_block_text, insert_cost_block
     implicit none
 
@@ -119,6 +120,12 @@ program gen_dop853_tableau
 
     write (unit, "(a)") "end module fortnum_dop853_tableau"
     close (unit)
+    call verify_emitted_table(path, "dop853_c", doubles(tableau%c))
+    call verify_emitted_table(path, "dop853_b", doubles(tableau%b))
+    call verify_emitted_table(path, "dop853_a", doubles(reshape(transpose(tableau%a), &
+        [size(tableau%a)])))
+    call verify_emitted_table(path, "dop853_e5", doubles(e5))
+    call verify_emitted_table(path, "dop853_e3", doubles(e3))
     call codegen_log("wrote "//path)
 
 contains
@@ -208,6 +215,18 @@ contains
         write (unit, "(a)") indent//trim(adjustl(text))//"_dp"//trim(tail)// &
             "&  ! "//quad_text(value)
     end subroutine emit_entry
+
+    function doubles(values) result(rounded)
+        type(quadratic_t), intent(in) :: values(:)
+        real(dp) :: rounded(size(values))
+        logical :: s
+        integer :: k
+
+        do k = 1, size(values)
+            rounded(k) = quad_to_real(values(k), s)
+            if (.not. s) error stop "DOP853: coefficient is not representable"
+        end do
+    end function doubles
 
     function revision() result(text)
         character(:), allocatable :: text

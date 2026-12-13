@@ -133,7 +133,15 @@ if(FORTNUM_CHECK_GENERATED)
         COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/tools/codegen/check_generated.sh")
     set_tests_properties(generated_sources_current PROPERTIES
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/tools/codegen"
-        LABELS codegen)
+        LABELS codegen
+        RESOURCE_LOCK codegen_build)
+    add_test(
+        NAME generated_sources_readback
+        COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/tools/codegen/check_readback_mutation.sh")
+    set_tests_properties(generated_sources_readback PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/tools/codegen"
+        LABELS codegen
+        RESOURCE_LOCK codegen_build)
 endif()
 
 # Quad precision (binary128) is optional: NVHPC's nvfortran has no real128 and

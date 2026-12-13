@@ -27,6 +27,7 @@ Code-generation changes also require:
 ```bash
 cd tools/codegen
 ./check_generated.sh
+./check_readback_mutation.sh
 ```
 
 Use `fo test <name>` and `fo exec <target>` for focused Fortran work. Do not

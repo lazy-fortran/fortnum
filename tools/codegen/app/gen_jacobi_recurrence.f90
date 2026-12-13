@@ -3,6 +3,7 @@ program gen_jacobi_recurrence
         operator(-), operator(/), sym
     use fortsym_kernel, only: emit_kernel, kernel_spec_t, KERNEL_SUBROUTINE
     use fortsym_string, only: chars, str, str_t, words
+    use fortnum_codegen_readback, only: verify_emitted
     use fortnum_codegen_provenance, only: codegen_log, fortsym_revision, &
         generated_path, cost_block_text, insert_cost_block
     implicit none
@@ -70,6 +71,7 @@ program gen_jacobi_recurrence
     code = insert_cost_block(code, cost_block_text(roots(:1), roots(:1)))
     write (unit, "(a)") code(:len(code) - 1)
     close (unit)
+    call verify_emitted(code, spec, roots(:1))
     call codegen_log("wrote "//filename)
 
     numerator = (2*degree + alpha + beta - 1)* &
@@ -91,6 +93,7 @@ program gen_jacobi_recurrence
     code = insert_cost_block(code, cost_block_text(roots(:1), roots(:1)))
     write (unit, "(a)") code(:len(code) - 1)
     close (unit)
+    call verify_emitted(code, spec, roots(:1))
     call codegen_log("wrote "//filename)
 
     factor = 2*degree + alpha + beta - 1
@@ -123,6 +126,7 @@ program gen_jacobi_recurrence
     code = insert_cost_block(code, cost_block_text(roots(:3), roots(:3)))
     write (unit, "(a)") code(:len(code) - 1)
     close (unit)
+    call verify_emitted(code, spec, roots(:3))
     call codegen_log("wrote "//filename)
 
     roots(4) = (factor*(2*linear_x*current_x + &
@@ -157,5 +161,6 @@ program gen_jacobi_recurrence
     code = insert_cost_block(code, cost_block_text(roots, roots))
     write (unit, "(a)") code(:len(code) - 1)
     close (unit)
+    call verify_emitted(code, spec, roots)
     call codegen_log("wrote "//filename)
 end program gen_jacobi_recurrence
