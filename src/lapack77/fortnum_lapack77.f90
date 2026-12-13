@@ -979,3 +979,364 @@ subroutine zgesvd(jobu, jobvt, m, n, a, lda, s, u, ldu, vt, ldvt, work, lwork, r
     call fortnum_zgesvd(jobu, jobvt, m, n, a, lda, s, u, ldu, vt, ldvt, work, lwork, rwork, info)
     if (info < 0) call xerbla('ZGESVD', -info)
 end subroutine zgesvd
+
+subroutine dgetri(n, a, lda, ipiv, work, lwork, info)
+    use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
+    use fortnum_lapack_lu, only: fortnum_dgetri
+    integer, intent(in) :: n, lda, lwork
+    real(dp), intent(inout) :: a(lda, *)
+    integer, intent(in) :: ipiv(*)
+    real(dp), intent(out) :: work(*)
+    integer, intent(out) :: info
+    call fortnum_dgetri(n, a, lda, ipiv, work, lwork, info)
+    if (info < 0) call xerbla('DGETRI', -info)
+end subroutine dgetri
+
+subroutine zgetri(n, a, lda, ipiv, work, lwork, info)
+    use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
+    use fortnum_lapack_lu, only: fortnum_zgetri
+    integer, intent(in) :: n, lda, lwork
+    complex(dp), intent(inout) :: a(lda, *)
+    integer, intent(in) :: ipiv(*)
+    complex(dp), intent(out) :: work(*)
+    integer, intent(out) :: info
+    call fortnum_zgetri(n, a, lda, ipiv, work, lwork, info)
+    if (info < 0) call xerbla('ZGETRI', -info)
+end subroutine zgetri
+
+subroutine dtrtri(uplo, diag, n, a, lda, info)
+    use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
+    use fortnum_lapack_chol, only: fortnum_dtrtri
+    character, intent(in) :: uplo, diag
+    integer, intent(in) :: n, lda
+    real(dp), intent(inout) :: a(lda, *)
+    integer, intent(out) :: info
+    call fortnum_dtrtri(uplo, diag, n, a, lda, info)
+    if (info < 0) call xerbla('DTRTRI', -info)
+end subroutine dtrtri
+
+subroutine ztrtri(uplo, diag, n, a, lda, info)
+    use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
+    use fortnum_lapack_chol, only: fortnum_ztrtri
+    character, intent(in) :: uplo, diag
+    integer, intent(in) :: n, lda
+    complex(dp), intent(inout) :: a(lda, *)
+    integer, intent(out) :: info
+    call fortnum_ztrtri(uplo, diag, n, a, lda, info)
+    if (info < 0) call xerbla('ZTRTRI', -info)
+end subroutine ztrtri
+
+subroutine dtrtrs(uplo, trans, diag, n, nrhs, a, lda, b, ldb, info)
+    use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
+    use fortnum_lapack_chol, only: fortnum_dtrtrs
+    character, intent(in) :: uplo, trans, diag
+    integer, intent(in) :: n, nrhs, lda, ldb
+    real(dp), intent(in) :: a(lda, *)
+    real(dp), intent(inout) :: b(ldb, *)
+    integer, intent(out) :: info
+    call fortnum_dtrtrs(uplo, trans, diag, n, nrhs, a, lda, b, ldb, info)
+    if (info < 0) call xerbla('DTRTRS', -info)
+end subroutine dtrtrs
+
+subroutine ztrtrs(uplo, trans, diag, n, nrhs, a, lda, b, ldb, info)
+    use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
+    use fortnum_lapack_chol, only: fortnum_ztrtrs
+    character, intent(in) :: uplo, trans, diag
+    integer, intent(in) :: n, nrhs, lda, ldb
+    complex(dp), intent(in) :: a(lda, *)
+    complex(dp), intent(inout) :: b(ldb, *)
+    integer, intent(out) :: info
+    call fortnum_ztrtrs(uplo, trans, diag, n, nrhs, a, lda, b, ldb, info)
+    if (info < 0) call xerbla('ZTRTRS', -info)
+end subroutine ztrtrs
+
+subroutine dpocon(uplo, n, a, lda, anorm, rcond, work, iwork, info)
+    use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
+    use fortnum_lapack_chol, only: fortnum_dpocon
+    character, intent(in) :: uplo
+    integer, intent(in) :: n, lda
+    real(dp), intent(in) :: a(lda, *), anorm
+    real(dp), intent(out) :: rcond, work(*)
+    integer, intent(out) :: iwork(*), info
+    call fortnum_dpocon(uplo, n, a, lda, anorm, rcond, work, iwork, info)
+    if (info < 0) call xerbla('DPOCON', -info)
+end subroutine dpocon
+
+subroutine dgebal(job, n, a, lda, ilo, ihi, scale, info)
+    use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
+    use fortnum_lapack_geev, only: fortnum_dgebal
+    character, intent(in) :: job
+    integer, intent(in) :: n, lda
+    real(dp), intent(inout) :: a(lda, *)
+    integer, intent(out) :: ilo, ihi, info
+    real(dp), intent(out) :: scale(*)
+    call fortnum_dgebal(job, n, a, lda, ilo, ihi, scale, info)
+    if (info < 0) call xerbla('DGEBAL', -info)
+end subroutine dgebal
+
+subroutine zgebal(job, n, a, lda, ilo, ihi, scale, info)
+    use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
+    use fortnum_lapack_geev, only: fortnum_zgebal
+    character, intent(in) :: job
+    integer, intent(in) :: n, lda
+    complex(dp), intent(inout) :: a(lda, *)
+    integer, intent(out) :: ilo, ihi, info
+    real(dp), intent(out) :: scale(*)
+    call fortnum_zgebal(job, n, a, lda, ilo, ihi, scale, info)
+    if (info < 0) call xerbla('ZGEBAL', -info)
+end subroutine zgebal
+
+subroutine dgebak(job, side, n, ilo, ihi, scale, m, v, ldv, info)
+    use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
+    use fortnum_lapack_geev, only: fortnum_dgebak
+    character, intent(in) :: job, side
+    integer, intent(in) :: n, ilo, ihi, m, ldv
+    real(dp), intent(in) :: scale(*)
+    real(dp), intent(inout) :: v(ldv, *)
+    integer, intent(out) :: info
+    call fortnum_dgebak(job, side, n, ilo, ihi, scale, m, v, ldv, info)
+    if (info < 0) call xerbla('DGEBAK', -info)
+end subroutine dgebak
+
+subroutine zgebak(job, side, n, ilo, ihi, scale, m, v, ldv, info)
+    use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
+    use fortnum_lapack_geev, only: fortnum_zgebak
+    character, intent(in) :: job, side
+    integer, intent(in) :: n, ilo, ihi, m, ldv
+    real(dp), intent(in) :: scale(*)
+    complex(dp), intent(inout) :: v(ldv, *)
+    integer, intent(out) :: info
+    call fortnum_zgebak(job, side, n, ilo, ihi, scale, m, v, ldv, info)
+    if (info < 0) call xerbla('ZGEBAK', -info)
+end subroutine zgebak
+
+subroutine dgehrd(n, ilo, ihi, a, lda, tau, work, lwork, info)
+    use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
+    use fortnum_lapack_geev, only: fortnum_dgehrd
+    integer, intent(in) :: n, ilo, ihi, lda, lwork
+    real(dp), intent(inout) :: a(lda, *)
+    real(dp), intent(out) :: tau(*), work(*)
+    integer, intent(out) :: info
+    call fortnum_dgehrd(n, ilo, ihi, a, lda, tau, work, lwork, info)
+    if (info < 0) call xerbla('DGEHRD', -info)
+end subroutine dgehrd
+
+subroutine zgehrd(n, ilo, ihi, a, lda, tau, work, lwork, info)
+    use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
+    use fortnum_lapack_geev, only: fortnum_zgehrd
+    integer, intent(in) :: n, ilo, ihi, lda, lwork
+    complex(dp), intent(inout) :: a(lda, *)
+    complex(dp), intent(out) :: tau(*), work(*)
+    integer, intent(out) :: info
+    call fortnum_zgehrd(n, ilo, ihi, a, lda, tau, work, lwork, info)
+    if (info < 0) call xerbla('ZGEHRD', -info)
+end subroutine zgehrd
+
+subroutine dorghr(n, ilo, ihi, a, lda, tau, work, lwork, info)
+    use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
+    use fortnum_lapack_geev, only: fortnum_dorghr
+    integer, intent(in) :: n, ilo, ihi, lda, lwork
+    real(dp), intent(inout) :: a(lda, *)
+    real(dp), intent(in) :: tau(*)
+    real(dp), intent(out) :: work(*)
+    integer, intent(out) :: info
+    call fortnum_dorghr(n, ilo, ihi, a, lda, tau, work, lwork, info)
+    if (info < 0) call xerbla('DORGHR', -info)
+end subroutine dorghr
+
+subroutine zunghr(n, ilo, ihi, a, lda, tau, work, lwork, info)
+    use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
+    use fortnum_lapack_geev, only: fortnum_zunghr
+    integer, intent(in) :: n, ilo, ihi, lda, lwork
+    complex(dp), intent(inout) :: a(lda, *)
+    complex(dp), intent(in) :: tau(*)
+    complex(dp), intent(out) :: work(*)
+    integer, intent(out) :: info
+    call fortnum_zunghr(n, ilo, ihi, a, lda, tau, work, lwork, info)
+    if (info < 0) call xerbla('ZUNGHR', -info)
+end subroutine zunghr
+
+subroutine dhseqr(job, compz, n, ilo, ihi, h, ldh, wr, wi, z, ldz, work, lwork, info)
+    use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
+    use fortnum_lapack_geev, only: fortnum_dhseqr
+    character, intent(in) :: job, compz
+    integer, intent(in) :: n, ilo, ihi, ldh, ldz, lwork
+    real(dp), intent(inout) :: h(ldh, *), z(ldz, *)
+    real(dp), intent(out) :: wr(*), wi(*), work(*)
+    integer, intent(out) :: info
+    call fortnum_dhseqr(job, compz, n, ilo, ihi, h, ldh, wr, wi, z, ldz, work, lwork, info)
+    if (info < 0) call xerbla('DHSEQR', -info)
+end subroutine dhseqr
+
+subroutine zhseqr(job, compz, n, ilo, ihi, h, ldh, w, z, ldz, work, lwork, info)
+    use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
+    use fortnum_lapack_geev, only: fortnum_zhseqr
+    character, intent(in) :: job, compz
+    integer, intent(in) :: n, ilo, ihi, ldh, ldz, lwork
+    complex(dp), intent(inout) :: h(ldh, *), z(ldz, *)
+    complex(dp), intent(out) :: w(*), work(*)
+    integer, intent(out) :: info
+    call fortnum_zhseqr(job, compz, n, ilo, ihi, h, ldh, w, z, ldz, work, lwork, info)
+    if (info < 0) call xerbla('ZHSEQR', -info)
+end subroutine zhseqr
+
+subroutine ztrevc(side, howmny, select, n, t, ldt, vl, ldvl, vr, ldvr, mm, m, work, rwork, info)
+    use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
+    use fortnum_lapack_gees, only: fortnum_ztrevc
+    character, intent(in) :: side, howmny
+    logical, intent(in) :: select(*)
+    integer, intent(in) :: n, ldt, ldvl, ldvr, mm
+    complex(dp), intent(in) :: t(ldt, *)
+    complex(dp), intent(inout) :: vl(ldvl, *), vr(ldvr, *)
+    integer, intent(out) :: m, info
+    complex(dp), intent(out) :: work(*)
+    real(dp), intent(out) :: rwork(*)
+    call fortnum_ztrevc(side, howmny, select, n, t, ldt, vl, ldvl, vr, ldvr, mm, m, work, rwork, info)
+    if (info < 0) call xerbla('ZTREVC', -info)
+end subroutine ztrevc
+
+subroutine dstev(jobz, n, d, e, z, ldz, work, info)
+    use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
+    use fortnum_lapack_syev, only: fortnum_dstev
+    character, intent(in) :: jobz
+    integer, intent(in) :: n, ldz
+    real(dp), intent(inout) :: d(*), e(*)
+    real(dp), intent(out) :: z(ldz, *), work(*)
+    integer, intent(out) :: info
+    call fortnum_dstev(jobz, n, d, e, z, ldz, work, info)
+    if (info < 0) call xerbla('DSTEV ', -info)
+end subroutine dstev
+
+subroutine dsygst(itype, uplo, n, a, lda, b, ldb, info)
+    use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
+    use fortnum_lapack_syev, only: fortnum_dsygst
+    integer, intent(in) :: itype, n, lda, ldb
+    character, intent(in) :: uplo
+    real(dp), intent(inout) :: a(lda, *)
+    real(dp), intent(in) :: b(ldb, *)
+    integer, intent(out) :: info
+    call fortnum_dsygst(itype, uplo, n, a, lda, b, ldb, info)
+    if (info < 0) call xerbla('DSYGST', -info)
+end subroutine dsygst
+
+subroutine dsytrd(uplo, n, a, lda, d, e, tau, work, lwork, info)
+    use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
+    use fortnum_lapack_syev, only: fortnum_dsytrd
+    character, intent(in) :: uplo
+    integer, intent(in) :: n, lda, lwork
+    real(dp), intent(inout) :: a(lda, *)
+    real(dp), intent(out) :: d(*), e(*), tau(*), work(*)
+    integer, intent(out) :: info
+    call fortnum_dsytrd(uplo, n, a, lda, d, e, tau, work, lwork, info)
+    if (info < 0) call xerbla('DSYTRD', -info)
+end subroutine dsytrd
+
+subroutine dsytrs(uplo, n, nrhs, a, lda, ipiv, b, ldb, info)
+    use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
+    use fortnum_lapack_ldlt, only: fortnum_dsytrs
+    character, intent(in) :: uplo
+    integer, intent(in) :: n, nrhs, lda, ldb
+    real(dp), intent(in) :: a(lda, *)
+    integer, intent(in) :: ipiv(*)
+    real(dp), intent(inout) :: b(ldb, *)
+    integer, intent(out) :: info
+    call fortnum_dsytrs(uplo, n, nrhs, a, lda, ipiv, b, ldb, info)
+    if (info < 0) call xerbla('DSYTRS', -info)
+end subroutine dsytrs
+
+subroutine dgecon(norm, n, a, lda, anorm, rcond, work, iwork, info)
+    use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
+    use fortnum_lapack_refine, only: fortnum_dgecon
+    character, intent(in) :: norm
+    integer, intent(in) :: n, lda
+    real(dp), intent(in) :: a(lda, *), anorm
+    real(dp), intent(out) :: rcond, work(*)
+    integer, intent(out) :: iwork(*), info
+    call fortnum_dgecon(norm, n, a, lda, anorm, rcond, work, iwork, info)
+    if (info < 0) call xerbla('DGECON', -info)
+end subroutine dgecon
+
+subroutine dgerfs(trans, n, nrhs, a, lda, af, ldaf, ipiv, b, ldb, x, ldx, ferr, berr, work, iwork, info)
+    use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
+    use fortnum_lapack_refine, only: fortnum_dgerfs
+    character, intent(in) :: trans
+    integer, intent(in) :: n, nrhs, lda, ldaf, ldb, ldx
+    real(dp), intent(in) :: a(lda, *), af(ldaf, *), b(ldb, *)
+    integer, intent(in) :: ipiv(*)
+    real(dp), intent(inout) :: x(ldx, *)
+    real(dp), intent(out) :: ferr(*), berr(*)
+    real(dp), intent(inout) :: work(*)
+    integer, intent(inout) :: iwork(*)
+    integer, intent(out) :: info
+    call fortnum_dgerfs(trans, n, nrhs, a, lda, af, ldaf, ipiv, b, ldb, x, ldx, ferr, berr, work, iwork, info)
+    if (info < 0) call xerbla('DGERFS', -info)
+end subroutine dgerfs
+
+subroutine dsyrfs(uplo, n, nrhs, a, lda, af, ldaf, ipiv, b, ldb, x, ldx, ferr, berr, work, iwork, info)
+    use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
+    use fortnum_lapack_refine, only: fortnum_dsyrfs
+    character, intent(in) :: uplo
+    integer, intent(in) :: n, nrhs, lda, ldaf, ldb, ldx
+    real(dp), intent(in) :: a(lda, *), af(ldaf, *), b(ldb, *)
+    integer, intent(in) :: ipiv(*)
+    real(dp), intent(inout) :: x(ldx, *)
+    real(dp), intent(out) :: ferr(*), berr(*)
+    real(dp), intent(inout) :: work(*)
+    integer, intent(inout) :: iwork(*)
+    integer, intent(out) :: info
+    call fortnum_dsyrfs(uplo, n, nrhs, a, lda, af, ldaf, ipiv, b, ldb, x, ldx, ferr, berr, work, iwork, info)
+    if (info < 0) call xerbla('DSYRFS', -info)
+end subroutine dsyrfs
+
+subroutine dgesvx(fact, trans, n, nrhs, a, lda, af, ldaf, ipiv, equed, r, c, b, ldb, x, ldx, rcond, ferr, berr, &
+    work, iwork, info)
+    use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
+    use fortnum_lapack_refine, only: fortnum_dgesvx
+    character, intent(in) :: fact, trans
+    character, intent(inout) :: equed
+    integer, intent(in) :: n, nrhs, lda, ldaf, ldb, ldx
+    real(dp), intent(inout) :: a(lda, *), af(ldaf, *), r(*), c(*), b(ldb, *)
+    integer, intent(inout) :: ipiv(*)
+    real(dp), intent(out) :: x(ldx, *), rcond, ferr(*), berr(*)
+    real(dp), intent(inout) :: work(*)
+    integer, intent(inout) :: iwork(*)
+    integer, intent(out) :: info
+    call fortnum_dgesvx(fact, trans, n, nrhs, a, lda, af, ldaf, ipiv, equed, r, c, b, ldb, x, ldx, rcond, ferr, berr, &
+        work, iwork, info)
+    if (info < 0) call xerbla('DGESVX', -info)
+end subroutine dgesvx
+
+subroutine zlartg(f, g, c, s, r)
+    use fortnum_kinds, only: dp
+    use fortnum_lapack_gees, only: fortnum_zlartg
+    complex(dp), intent(in) :: f, g
+    real(dp), intent(out) :: c
+    complex(dp), intent(out) :: s, r
+    call fortnum_zlartg(f, g, c, s, r)
+end subroutine zlartg
