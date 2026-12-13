@@ -1340,3 +1340,74 @@ subroutine zlartg(f, g, c, s, r)
     complex(dp), intent(out) :: s, r
     call fortnum_zlartg(f, g, c, s, r)
 end subroutine zlartg
+
+subroutine zhsein(side, eigsrc, initv, select, n, h, ldh, w, vl, ldvl, vr, ldvr, mm, m, work, &
+        rwork, ifaill, ifailr, info)
+    use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
+    use fortnum_lapack_hsein, only: fortnum_zhsein
+    character, intent(in) :: side, eigsrc, initv
+    logical, intent(in) :: select(*)
+    integer, intent(in) :: n, ldh, ldvl, ldvr, mm
+    complex(dp), intent(in) :: h(ldh, *)
+    complex(dp), intent(inout) :: w(*), vl(ldvl, *), vr(ldvr, *)
+    integer, intent(out) :: m, ifaill(*), ifailr(*), info
+    complex(dp), intent(out) :: work(*)
+    real(dp), intent(out) :: rwork(*)
+    call fortnum_zhsein(side, eigsrc, initv, select, n, h, ldh, w, vl, ldvl, vr, ldvr, mm, m, &
+        work, rwork, ifaill, ifailr, info)
+    if (info < 0) call xerbla('ZHSEIN', -info)
+end subroutine zhsein
+
+subroutine zlacpy(uplo, m, n, a, lda, b, ldb)
+    use fortnum_kinds, only: dp
+    use fortnum_lapack_hsein, only: fortnum_zlacpy
+    character, intent(in) :: uplo
+    integer, intent(in) :: m, n, lda, ldb
+    complex(dp), intent(in) :: a(lda, *)
+    complex(dp), intent(inout) :: b(ldb, *)
+    call fortnum_zlacpy(uplo, m, n, a, lda, b, ldb)
+end subroutine zlacpy
+
+subroutine zlascl(type, kl, ku, cfrom, cto, m, n, a, lda, info)
+    use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
+    use fortnum_lapack_hsein, only: fortnum_zlascl
+    character, intent(in) :: type
+    integer, intent(in) :: kl, ku, m, n, lda
+    real(dp), intent(in) :: cfrom, cto
+    complex(dp), intent(inout) :: a(lda, *)
+    integer, intent(out) :: info
+    call fortnum_zlascl(type, kl, ku, cfrom, cto, m, n, a, lda, info)
+    if (info < 0) call xerbla('ZLASCL', -info)
+end subroutine zlascl
+
+subroutine dlabad(small, large)
+    use fortnum_kinds, only: dp
+    use fortnum_lapack_hsein, only: fortnum_dlabad
+    real(dp), intent(inout) :: small, large
+    call fortnum_dlabad(small, large)
+end subroutine dlabad
+
+subroutine dpttrf(n, d, e, info)
+    use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
+    use fortnum_lapack_gtsv, only: fortnum_dpttrf
+    integer, intent(in) :: n
+    real(dp), intent(inout) :: d(*), e(*)
+    integer, intent(out) :: info
+    call fortnum_dpttrf(n, d, e, info)
+    if (info < 0) call xerbla('DPTTRF', -info)
+end subroutine dpttrf
+
+subroutine dpttrs(n, nrhs, d, e, b, ldb, info)
+    use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
+    use fortnum_lapack_gtsv, only: fortnum_dpttrs
+    integer, intent(in) :: n, nrhs, ldb
+    real(dp), intent(in) :: d(*), e(*)
+    real(dp), intent(inout) :: b(ldb, *)
+    integer, intent(out) :: info
+    call fortnum_dpttrs(n, nrhs, d, e, b, ldb, info)
+    if (info < 0) call xerbla('DPTTRS', -info)
+end subroutine dpttrs

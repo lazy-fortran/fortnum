@@ -782,6 +782,11 @@ add_test(NAME fortnum_lapack77_xerbla COMMAND test_fortnum_lapack77_xerbla)
 add_executable(test_fortnum_lapack_ldlt linalg/test_fortnum_lapack_ldlt.f90)
 target_link_libraries(test_fortnum_lapack_ldlt PRIVATE fortnum)
 add_test(NAME fortnum_lapack_ldlt COMMAND test_fortnum_lapack_ldlt)
+
+# ZHSEIN by eigenvector residuals, DPTTRF/DPTTRS, ZLASCL and ZLACPY.
+add_executable(test_fortnum_lapack_hsein linalg/test_fortnum_lapack_hsein.f90)
+target_link_libraries(test_fortnum_lapack_hsein PRIVATE fortnum)
+add_test(NAME fortnum_lapack_hsein COMMAND test_fortnum_lapack_hsein)
 fortnum_require_real128(test_fortnum_lapack_ldlt:fortnum_lapack_ldlt)
 
 add_executable(test_fortnum_lapack_refine linalg/test_fortnum_lapack_refine.f90)
