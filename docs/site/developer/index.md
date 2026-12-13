@@ -50,7 +50,11 @@ header manifest of each source records the result under `checks.readback`:
 in value at 64 fixed points. Every constant of the DOP853 and RK54 tables is
 certified to be the binary64 value nearest to its exact value, within half an
 ulp of an 80-digit MPFR evaluation, and recorded under
-`checks.correct_rounding`.
+`checks.correct_rounding`. Kernels whose operations are all correctly
+rounded by IEEE 754 (+, -, *, /, sqrt) can carry an `accuracy` block: the
+maximum and RMS ulp error of the emitted expression in binary64 against an
+80-digit MPFR reference on a declared grid, with the worst input and the
+condition number there. The `sqrt(1+x) - 1` pair records it.
 `tools/codegen/check_generated.sh` regenerates them and compares byte for
 byte, and `tools/codegen/check_readback_mutation.sh` shows that every
 generator rejects an altered expression or a constant one ulp off. [fortgen](https://github.com/lazy-fortran/fortgen)

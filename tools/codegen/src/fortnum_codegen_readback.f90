@@ -20,7 +20,7 @@ module fortnum_codegen_readback
     implicit none
     private
 
-    public :: check_emitted, verified, record_checks
+    public :: check_emitted, verified, record_checks, read_back
     public :: check_emitted_table, verify_emitted_table
     public :: check_emitted_constants, verify_emitted_constants
     public :: READBACK_FAILED, READBACK_EXACT, READBACK_PROBE
@@ -162,6 +162,37 @@ contains
         write (unit) code
         close (unit)
     end subroutine record_checks
+
+    !> The expression the emitted text `code` assigns to output `k` of
+    !> `spec`, with the CSE temporaries substituted, in the arena of `like`.
+    subroutine read_back(code, spec, k, like, e, ok, message)
+        character(*), intent(in) :: code
+        type(kernel_spec_t), intent(in) :: spec
+        integer, intent(in) :: k
+        type(expr_t), intent(in) :: like
+        type(expr_t), intent(out) :: e
+        logical, intent(out) :: ok
+        character(:), allocatable, intent(out) :: message
+        type(str_t), allocatable :: lines(:), targets(:), kept(:)
+        character(:), allocatable :: path
+        integer :: unit, n
+
+        if (allocated(spec%output_references)) then
+            targets = spec%output_references
+        else
+            targets = spec%outputs
+        end if
+        path = scratch_path(chars(spec%name))
+        open (newunit=unit, file=path, status="replace", action="write")
+        write (unit, "(a)") code
+        close (unit)
+        call logical_lines(path, lines, n, ok, message)
+        open (newunit=unit, file=path, status="old")
+        close (unit, status="delete")
+        if (.not. ok) return
+        kept = [targets, names_of(spec%args), names_of(spec%locals)]
+        call read_resolved(like, lines, n, chars(targets(k)), kept, 0, e, ok, message)
+    end subroutine read_back
 
     !> FORTNUM_CODEGEN_READBACK_MUTATE=1 makes the check read a copy of the
     !> source whose first output is scaled by 3/2, so that every generator can
