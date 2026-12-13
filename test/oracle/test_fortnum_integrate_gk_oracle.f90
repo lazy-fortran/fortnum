@@ -1,3 +1,38 @@
+module fortnum_integrate_gk_oracle_callbacks
+    ! Module procedures, not internal ones: Flang passes internal procedures through
+    ! stack trampolines, which macOS on arm64 cannot execute.
+    use, intrinsic :: iso_fortran_env, only: dp => real64
+    use fortnum_integrate_gk, only: integrate_gk
+    implicit none
+    integer :: active_case
+
+contains
+
+    ! Integrand dispatcher; active_case is set before each integrate_gk call.
+    ! Not pure: reads module variable active_case.
+    function dispatch(x) result(fx)
+        real(dp), intent(in) :: x
+        real(dp) :: fx
+        select case (active_case)
+        case (0) ! exp(x) on [0,1]; analytic = e-1
+            fx = exp(x)
+        case (1) ! 3x^2+2x+1 on [0,2]; analytic = 14
+            fx = 3.0_dp*x**2 + 2.0_dp*x + 1.0_dp
+        case (2) ! sin(x) on [0,pi]; analytic = 2
+            fx = sin(x)
+        case (3) ! cos(x) on [0,pi/2]; analytic = 1
+            fx = cos(x)
+        case (4) ! sqrt(x) on [0,1]; analytic = 2/3
+            fx = sqrt(x)
+        case (5) ! exp(-x^2) on [0,1]; ref from scipy
+            fx = exp(-x*x)
+        case default
+            fx = 0.0_dp
+        end select
+    end function dispatch
+
+end module fortnum_integrate_gk_oracle_callbacks
+
 program test_fortnum_integrate_gk_oracle
     ! Verify integrate_gk against scipy.integrate.quad / analytic reference
     ! values loaded from test/oracle/data/integrate_gk.csv.
@@ -12,6 +47,7 @@ program test_fortnum_integrate_gk_oracle
 
     use, intrinsic :: iso_fortran_env, only: dp => real64, error_unit
     use fortnum_integrate_gk, only: integrate_gk
+    use fortnum_integrate_gk_oracle_callbacks, only: dispatch, active_case
     implicit none
 
     integer,  parameter :: NCASES = 6
@@ -28,7 +64,6 @@ program test_fortnum_integrate_gk_oracle
     integer             :: ierr
 
     ! Integrand dispatch via a module-level selector; avoids heap closures.
-    integer :: active_case
 
     call get_command_argument(1, csv_path, arglen, argstat)
     if (argstat /= 0 .or. arglen == 0) then
@@ -109,27 +144,5 @@ contains
         read (buf, *, iostat=stat) case_id, av, bv, refv
     end subroutine parse_row
 
-    ! Integrand dispatcher; active_case is set before each integrate_gk call.
-    ! Not pure: reads module variable active_case.
-    function dispatch(x) result(fx)
-        real(dp), intent(in) :: x
-        real(dp) :: fx
-        select case (active_case)
-        case (0) ! exp(x) on [0,1]; analytic = e-1
-            fx = exp(x)
-        case (1) ! 3x^2+2x+1 on [0,2]; analytic = 14
-            fx = 3.0_dp*x**2 + 2.0_dp*x + 1.0_dp
-        case (2) ! sin(x) on [0,pi]; analytic = 2
-            fx = sin(x)
-        case (3) ! cos(x) on [0,pi/2]; analytic = 1
-            fx = cos(x)
-        case (4) ! sqrt(x) on [0,1]; analytic = 2/3
-            fx = sqrt(x)
-        case (5) ! exp(-x^2) on [0,1]; ref from scipy
-            fx = exp(-x*x)
-        case default
-            fx = 0.0_dp
-        end select
-    end function dispatch
 
 end program test_fortnum_integrate_gk_oracle

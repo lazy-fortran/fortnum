@@ -1,11 +1,60 @@
-program test_fortnum_eigen_disc
+module fortnum_eigen_disc_callbacks
+    ! Module procedures, not internal ones: Flang passes internal procedures through
+    ! stack trampolines, which macOS on arm64 cannot execute.
     use fortnum_kinds, only: dp
     use fortnum_eigen
     implicit none
-    real(dp), allocatable :: mass_diagonal(:), diagonal(:), factor(:), work(:)
+    real(dp), allocatable :: factor(:)
+    real(dp), allocatable :: work(:)
+    real(dp), allocatable :: mass_diagonal(:)
+    integer :: n
+    real(dp), allocatable :: diagonal(:)
+
+contains
+
+    subroutine stiffness(x, y)
+        real(dp), intent(in) :: x(:)
+        real(dp), intent(out) :: y(:)
+        integer :: k
+        y = diagonal*x
+        do k = 1, n - 1
+            y(k) = y(k) - k*x(k + 1)
+            y(k + 1) = y(k + 1) - k*x(k)
+        end do
+    end subroutine
+
+    subroutine mass(x, y)
+        real(dp), intent(in) :: x(:)
+        real(dp), intent(out) :: y(:)
+        y = mass_diagonal*x
+    end subroutine
+
+    subroutine solve(x, y, code)
+        real(dp), intent(in) :: x(:)
+        real(dp), intent(out) :: y(:)
+        integer, intent(out) :: code
+        integer :: k
+        work(1) = x(1)
+        do k = 2, n
+            work(k) = x(k) + real(k - 1, dp)*work(k - 1)/factor(k - 1)
+        end do
+        y(n) = work(n)/factor(n)
+        do k = n - 1, 1, -1
+            y(k) = (work(k) + real(k, dp)*y(k + 1))/factor(k)
+        end do
+        code = 0
+    end subroutine
+
+end module fortnum_eigen_disc_callbacks
+
+program test_fortnum_eigen_disc
+    use fortnum_kinds, only: dp
+    use fortnum_eigen
+    use fortnum_eigen_disc_callbacks, only: mass, solve, stiffness, mass_diagonal, work, factor, n, diagonal
+    implicit none
     real(dp), allocatable :: start(:), vectors(:, :)
     real(dp) :: values(3), residuals(3), roots(3), lo, hi, mid, error, h, tol
-    integer :: n, i, j, info
+    integer :: i, j, info
     character(32) :: argument
     type(eigen_options_t) :: options
     type(eigen_stats_t) :: stats
@@ -75,34 +124,4 @@ contains
             if (abs(term) < epsilon(y)*max(1.0_dp, abs(y))) exit
         end do
     end function
-    subroutine stiffness(x, y)
-        real(dp), intent(in) :: x(:)
-        real(dp), intent(out) :: y(:)
-        integer :: k
-        y = diagonal*x
-        do k = 1, n - 1
-            y(k) = y(k) - k*x(k + 1)
-            y(k + 1) = y(k + 1) - k*x(k)
-        end do
-    end subroutine
-    subroutine mass(x, y)
-        real(dp), intent(in) :: x(:)
-        real(dp), intent(out) :: y(:)
-        y = mass_diagonal*x
-    end subroutine
-    subroutine solve(x, y, code)
-        real(dp), intent(in) :: x(:)
-        real(dp), intent(out) :: y(:)
-        integer, intent(out) :: code
-        integer :: k
-        work(1) = x(1)
-        do k = 2, n
-            work(k) = x(k) + real(k - 1, dp)*work(k - 1)/factor(k - 1)
-        end do
-        y(n) = work(n)/factor(n)
-        do k = n - 1, 1, -1
-            y(k) = (work(k) + real(k, dp)*y(k + 1))/factor(k)
-        end do
-        code = 0
-    end subroutine
 end program

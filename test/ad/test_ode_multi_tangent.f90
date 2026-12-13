@@ -1,3 +1,72 @@
+module ode_multi_tangent_callbacks
+    ! Module procedures, not internal ones: Flang passes internal procedures through
+    ! stack trampolines, which macOS on arm64 cannot execute.
+    use, intrinsic :: iso_fortran_env, only: dp => real64
+    implicit none
+    integer, parameter :: n = 5
+    integer, parameter :: m = 3
+    integer, parameter :: np = 2
+    real(dp) :: p(np)
+    integer :: direction
+    real(dp) :: vp(np, m)
+    real(dp) :: active(np)
+
+contains
+
+    subroutine rhs(t, y, dydt, ctx)
+        real(dp), intent(in) :: t, y(:)
+        real(dp), intent(out) :: dydt(:)
+        class(*), intent(in), optional :: ctx
+        call field(t, y, active, dydt)
+    end subroutine rhs
+
+    subroutine tangent(t, y, s, dsdt, ctx)
+        real(dp), intent(in) :: t, y(:), s(:)
+        real(dp), intent(out) :: dsdt(:)
+        class(*), intent(in), optional :: ctx
+        call directional(t, y, s, vp(:, direction), dsdt)
+    end subroutine tangent
+
+    subroutine tangents(t, y, s, dsdt, ctx)
+        real(dp), intent(in) :: t, y(:), s(:, :)
+        real(dp), intent(out) :: dsdt(:, :)
+        class(*), intent(in), optional :: ctx
+        integer :: j
+        do j = 1, size(s, 2)
+            call directional(t, y, s(:, j), vp(:, j), dsdt(:, j))
+        end do
+    end subroutine tangents
+
+    ! J_f s + f_p v for one column.
+    subroutine directional(t, y, s, v, ds)
+        real(dp), intent(in) :: t, y(:), s(:), v(:)
+        real(dp), intent(out) :: ds(:)
+        integer :: j
+        do j = 1, size(y)
+            ds(j) = (-(p(1) + 0.01_dp*real(j, dp)) + 0.06_dp*y(j))*s(j) + &
+                p(2)*s(previous(j))*cos(t) - v(1)*y(j) + &
+                v(2)*y(previous(j))*cos(t)
+        end do
+    end subroutine directional
+
+    subroutine field(t, y, q, dydt)
+        real(dp), intent(in) :: t, y(:), q(:)
+        real(dp), intent(out) :: dydt(:)
+        integer :: j
+        do j = 1, size(y)
+            dydt(j) = -(q(1) + 0.01_dp*real(j, dp))*y(j) + 0.03_dp*y(j)**2 + &
+                q(2)*y(previous(j))*cos(t)
+        end do
+    end subroutine field
+
+    integer function previous(j)
+        integer, intent(in) :: j
+        previous = j - 1
+        if (previous == 0) previous = n
+    end function previous
+
+end module ode_multi_tangent_callbacks
+
 program test_ode_multi_tangent
     ! Oracles: central differences of the frozen Cash-Karp replay, and the
     ! single-direction ode_integrate_jvp column by column.
@@ -6,10 +75,10 @@ program test_ode_multi_tangent
         ode_integrate, ode_integrate_jvp, ode_integrate_jvp_multi
     use fortnum_ode_cash_karp, only: cash_karp_step
     use fortnum_status, only: fortnum_status_t, status_ok
+    use ode_multi_tangent_callbacks, only: rhs, tangent, tangents, np, m, direction, active, vp, p, n
     implicit none
 
-    integer, parameter :: n = 5, np = 2, m = 3
-    real(dp) :: p(np), active(np), y0(n), s0(n, m), vp(np, m)
+    real(dp) :: y0(n), s0(n, m)
     real(dp) :: fd(n, m), single(n, m)
     real(dp) :: plus(n), minus(n), eps, scale
     real(dp), allocatable :: s1(:, :), column(:), bad(:, :)
@@ -17,7 +86,7 @@ program test_ode_multi_tangent
     type(ode_workspace_t) :: workspace
     type(ode_solution_t) :: solution
     type(fortnum_status_t) :: status
-    integer :: i, k, direction
+    integer :: i, k
 
     p = [0.3_dp, 0.05_dp]
     active = p
@@ -72,57 +141,11 @@ program test_ode_multi_tangent
 
 contains
 
-    subroutine rhs(t, y, dydt, ctx)
-        real(dp), intent(in) :: t, y(:)
-        real(dp), intent(out) :: dydt(:)
-        class(*), intent(in), optional :: ctx
-        call field(t, y, active, dydt)
-    end subroutine rhs
 
-    subroutine field(t, y, q, dydt)
-        real(dp), intent(in) :: t, y(:), q(:)
-        real(dp), intent(out) :: dydt(:)
-        integer :: j
-        do j = 1, size(y)
-            dydt(j) = -(q(1) + 0.01_dp*real(j, dp))*y(j) + 0.03_dp*y(j)**2 + &
-                q(2)*y(previous(j))*cos(t)
-        end do
-    end subroutine field
 
-    ! J_f s + f_p v for one column.
-    subroutine directional(t, y, s, v, ds)
-        real(dp), intent(in) :: t, y(:), s(:), v(:)
-        real(dp), intent(out) :: ds(:)
-        integer :: j
-        do j = 1, size(y)
-            ds(j) = (-(p(1) + 0.01_dp*real(j, dp)) + 0.06_dp*y(j))*s(j) + &
-                p(2)*s(previous(j))*cos(t) - v(1)*y(j) + &
-                v(2)*y(previous(j))*cos(t)
-        end do
-    end subroutine directional
 
-    subroutine tangent(t, y, s, dsdt, ctx)
-        real(dp), intent(in) :: t, y(:), s(:)
-        real(dp), intent(out) :: dsdt(:)
-        class(*), intent(in), optional :: ctx
-        call directional(t, y, s, vp(:, direction), dsdt)
-    end subroutine tangent
 
-    subroutine tangents(t, y, s, dsdt, ctx)
-        real(dp), intent(in) :: t, y(:), s(:, :)
-        real(dp), intent(out) :: dsdt(:, :)
-        class(*), intent(in), optional :: ctx
-        integer :: j
-        do j = 1, size(s, 2)
-            call directional(t, y, s(:, j), vp(:, j), dsdt(:, j))
-        end do
-    end subroutine tangents
 
-    integer function previous(j)
-        integer, intent(in) :: j
-        previous = j - 1
-        if (previous == 0) previous = n
-    end function previous
 
     ! The primal map with the accepted schedule held fixed.
     subroutine replay(start, q, final)

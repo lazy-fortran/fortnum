@@ -18,6 +18,7 @@ program test_fortnum_ode_cash_karp
 
     nfail = 0
     call check_decay(nfail)
+    call check_ctx_forwarded(nfail)
     call check_oscillator_energy(nfail)
     call check_trace_finite(nfail)
     call check_solve_wrapper(nfail)
@@ -85,6 +86,47 @@ contains
                     nfail = nfail + 1
                 end if
             end subroutine check_decay
+
+            ! The rate reaches the RHS only through ctx, so a dropped ctx gives y = 1.
+            subroutine rhs_rate(t, y, dydt, ctx)
+                real(dp), intent(in)  :: t
+                real(dp), intent(in)  :: y(:)
+                real(dp), intent(out) :: dydt(:)
+                class(*), intent(in), optional :: ctx
+                real(dp) :: rate
+                associate (unused_t => t); end associate
+                rate = 0.0_dp
+                if (present(ctx)) then
+                    select type (ctx)
+                    type is (real(dp))
+                        rate = ctx
+                    end select
+                end if
+                dydt(1) = -rate*y(1)
+            end subroutine rhs_rate
+
+            subroutine check_ctx_forwarded(nfail)
+                integer, intent(inout) :: nfail
+                type(ode_problem_t)    :: problem
+                type(ode_workspace_t)  :: workspace
+                type(ode_solution_t)   :: solution
+                type(fortnum_status_t) :: status
+                real(dp), parameter :: rate = 1.7_dp
+                real(dp) :: errabs
+                problem%rhs => rhs_rate
+                problem%t0 = 0.0_dp
+                problem%t1 = 1.0_dp
+                problem%y0 = [1.0_dp]
+                problem%rtol = 1.0e-10_dp
+                problem%atol = 1.0e-12_dp
+                call ode_integrate(problem, workspace, solution, status, ctx=rate)
+                errabs = abs(solution%y(1, solution%nsteps + 1) - exp(-rate))
+                if (status%code /= FORTNUM_OK .or. errabs > 1.0e-8_dp) then
+                    write (error_unit, "(a,es14.6,a,i0)") &
+                        "FAIL check_ctx_forwarded: err=", errabs, " code=", status%code
+                    nfail = nfail + 1
+                end if
+            end subroutine check_ctx_forwarded
 
             subroutine check_oscillator_energy(nfail)
                 integer, intent(inout) :: nfail

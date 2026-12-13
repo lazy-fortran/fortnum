@@ -1,12 +1,190 @@
+module fortnum_eigen_callbacks
+    ! Module procedures, not internal ones: Flang passes internal procedures through
+    ! stack trampolines, which macOS on arm64 cannot execute.
+    use fortnum_kinds, only: dp, sp
+    use fortnum_eigen
+    implicit none
+    integer, parameter :: n = 24
+    real(dp) :: shift
+    logical :: fail_solve
+    real(dp) :: s(n)
+    real(dp) :: scale
+
+contains
+
+    subroutine three_roots_dp(x, y)
+        complex(dp), intent(in) :: x(:)
+        complex(dp), intent(out) :: y(:)
+        integer :: k, root
+        do k = 1, size(x)
+            root = 1 + mod(k - 1, 3)
+            y(k) = cmplx(root, 0.2_dp*root, dp)*x(k)
+        end do
+    end subroutine
+
+    subroutine three_roots_sp(x, y)
+        complex(sp), intent(in) :: x(:)
+        complex(sp), intent(out) :: y(:)
+        integer :: k, root
+        do k = 1, size(x)
+            root = 1 + mod(k - 1, 3)
+            y(k) = cmplx(root, 0.2_sp*root, sp)*x(k)
+        end do
+    end subroutine
+
+    subroutine toeplitz(x, y)
+        real(dp), intent(in) :: x(:)
+        real(dp), intent(out) :: y(:)
+        integer :: k
+        y = 2*x
+        do k = 1, size(x) - 1
+            y(k) = y(k) - x(k + 1)
+            y(k + 1) = y(k + 1) - x(k)
+        end do
+    end subroutine
+
+    subroutine scaled_toeplitz(x, y)
+        real(dp), intent(in) :: x(:)
+        real(dp), intent(out) :: y(:)
+        call toeplitz(x, y)
+        y = scale*y
+    end subroutine
+
+    subroutine pencil(x, y)
+        real(dp), intent(in) :: x(:)
+        real(dp), intent(out) :: y(:)
+        call toeplitz(s*x, y)
+        y = s*y
+    end subroutine
+
+    subroutine mass(x, y)
+        real(dp), intent(in) :: x(:)
+        real(dp), intent(out) :: y(:)
+        y = s*s*x
+    end subroutine
+
+    subroutine mass_solve(x, y, code)
+        real(dp), intent(in) :: x(:)
+        real(dp), intent(out) :: y(:)
+        integer, intent(out) :: code
+        y = x/(s*s)
+        code = 0
+    end subroutine
+
+    subroutine diag_k(x, y)
+        real(dp), intent(in) :: x(:)
+        real(dp), intent(out) :: y(:)
+        integer :: k
+        y = [(real((k + 1)*k*k, dp)*x(k), k=1, size(x))]
+    end subroutine
+
+    subroutine diag_mass(x, y)
+        real(dp), intent(in) :: x(:)
+        real(dp), intent(out) :: y(:)
+        integer :: k
+        y = [(real(k + 1, dp)*x(k), k=1, size(x))]
+    end subroutine
+
+    subroutine shift_solve(x, y, code)
+        real(dp), intent(in) :: x(:)
+        real(dp), intent(out) :: y(:)
+        integer, intent(out) :: code
+        integer :: k
+        code = 1
+        if (fail_solve) return
+        y = [(x(k)/(real(k + 1, dp)*(real(k*k, dp) - shift)), k=1, size(x))]
+        code = 0
+    end subroutine
+
+    subroutine nonnormal(x, y)
+        complex(dp), intent(in) :: x(:)
+        complex(dp), intent(out) :: y(:)
+        integer :: k
+        y = [(cmplx(k, 0.1_dp*k, dp)*x(k), k=1, size(x))]
+        y(:size(x) - 1) = y(:size(x) - 1) + cmplx(0.2_dp, 0.15_dp, dp)*x(2:)
+    end subroutine
+
+    subroutine real_nonnormal(x, y)
+        real(dp), intent(in) :: x(:)
+        real(dp), intent(out) :: y(:)
+        integer :: k
+        y = [(real(k, dp)*x(k), k=1, size(x))]
+        y(:size(x) - 1) = y(:size(x) - 1) + 0.2_dp*x(2:)
+    end subroutine
+
+    subroutine transform(x, y, code)
+        complex(dp), intent(in) :: x(:)
+        complex(dp), intent(out) :: y(:)
+        integer, intent(out) :: code
+        call nonnormal(x, y)
+        y = 2*y + x
+        code = 0
+    end subroutine
+
+    function map(t) result(v)
+        complex(dp), intent(in) :: t
+        complex(dp) :: v
+        v = (t - 1)/2
+    end function
+
+    subroutine repeated(x, y)
+        real(dp), intent(in) :: x(:)
+        real(dp), intent(out) :: y(:)
+        integer :: k
+        y = [(real(max(1, k - 1), dp)*x(k), k=1, size(x))]
+    end subroutine
+
+    subroutine complex_hermitian(x, y)
+        complex(dp), intent(in) :: x(:)
+        complex(dp), intent(out) :: y(:)
+        integer :: k
+        y = 2*x
+        do k = 1, size(x) - 1
+            y(k) = y(k) + cmplx(0.0_dp, 1.0_dp, dp)*x(k + 1)
+            y(k + 1) = y(k + 1) - cmplx(0.0_dp, 1.0_dp, dp)*x(k)
+        end do
+    end subroutine
+
+    subroutine inertia(t, negative, zero, positive, code)
+        real(dp), intent(in) :: t
+        integer, intent(out) :: negative, zero, positive, code
+        integer :: k
+        negative = 0
+        zero = 0
+        do k = 1, n
+            if (real(k*k, dp) < t) negative = negative + 1
+            if (real(k*k, dp) == t) zero = zero + 1
+        end do
+        positive = n - negative - zero
+        code = 0
+    end subroutine
+
+    subroutine single_diag(x, y)
+        real(sp), intent(in) :: x(:)
+        real(sp), intent(out) :: y(:)
+        integer :: k
+        y = [(real(k, sp)*x(k), k=1, size(x))]
+    end subroutine
+
+    subroutine single_complex(x, y)
+        complex(sp), intent(in) :: x(:)
+        complex(sp), intent(out) :: y(:)
+        integer :: k
+        y = [(cmplx(k, k, sp)*x(k), k=1, size(x))]
+    end subroutine
+
+end module fortnum_eigen_callbacks
+
 program test_fortnum_eigen
     use fortnum_kinds, only: dp, sp
     use fortnum_eigen
     use fortnum_eigen_temple_products_dp_kernel, only: fortnum_eigen_temple_products_dp
     use, intrinsic :: ieee_arithmetic, only: ieee_value, ieee_quiet_nan
+    use fortnum_eigen_callbacks, only: complex_hermitian, diag_k, diag_mass, inertia, map, mass, mass_solve, nonnormal, pencil, real_nonnormal, repeated, scaled_toeplitz, shift_solve, single_complex, single_diag, three_roots_dp, three_roots_sp, toeplitz, transform, n, fail_solve, shift, s, scale
     implicit none
-    integer, parameter :: n = 24, nev = 3
-    real(dp) :: start(n), val(nev), vec(n, nev), res(nev), s(n), exact(nev), z(n)
-    real(dp) :: radius, lower, upper, theta, rho, shift, gram(nev, nev), scale
+    integer, parameter :: nev = 3
+    real(dp) :: start(n), val(nev), vec(n, nev), res(nev), exact(nev), z(n)
+    real(dp) :: radius, lower, upper, theta, rho, gram(nev, nev)
     complex(dp) :: cstart(n), cv(nev), cx(n, nev), cz(n)
     real(dp) :: tl,tu,ar,at,al,ab
     real(sp) :: ss(8), sv(2), sx(8, 2), sr(2), srad
@@ -14,7 +192,6 @@ program test_fortnum_eigen
     type(eigen_options_t) :: opt
     type(eigen_stats_t) :: stats
     integer :: i, j, info, count
-    logical :: fail_solve
     start = [(sin(real(i, dp)*1.234_dp), i=1, n)]
     s = [(1 + real(i, dp)/n, i=1, n)]
     exact = [(2 - 2*cos(real(i, dp)*acos(-1.0_dp)/(n + 1)), i=1, nev)]
@@ -200,24 +377,6 @@ contains
                        < 1.e-3_sp, 'large FP32 independent residual')
         end do
     end subroutine
-    subroutine three_roots_dp(x, y)
-        complex(dp), intent(in) :: x(:)
-        complex(dp), intent(out) :: y(:)
-        integer :: k, root
-        do k = 1, size(x)
-            root = 1 + mod(k - 1, 3)
-            y(k) = cmplx(root, 0.2_dp*root, dp)*x(k)
-        end do
-    end subroutine
-    subroutine three_roots_sp(x, y)
-        complex(sp), intent(in) :: x(:)
-        complex(sp), intent(out) :: y(:)
-        integer :: k, root
-        do k = 1, size(x)
-            root = 1 + mod(k - 1, 3)
-            y(k) = cmplx(root, 0.2_sp*root, sp)*x(k)
-        end do
-    end subroutine
     subroutine check(ok, label)
         logical, intent(in) :: ok
         character(*), intent(in) :: label
@@ -225,129 +384,5 @@ contains
         print *, 'FAIL ', label, ' info=', info, ' restarts=', stats%restarts
         print *, 'values=', val, ' residuals=', res
         error stop 1
-    end subroutine
-    subroutine toeplitz(x, y)
-        real(dp), intent(in) :: x(:)
-        real(dp), intent(out) :: y(:)
-        integer :: k
-        y = 2*x
-        do k = 1, size(x) - 1
-            y(k) = y(k) - x(k + 1)
-            y(k + 1) = y(k + 1) - x(k)
-        end do
-    end subroutine
-    subroutine scaled_toeplitz(x, y)
-        real(dp), intent(in) :: x(:)
-        real(dp), intent(out) :: y(:)
-        call toeplitz(x, y)
-        y = scale*y
-    end subroutine
-    subroutine pencil(x, y)
-        real(dp), intent(in) :: x(:)
-        real(dp), intent(out) :: y(:)
-        call toeplitz(s*x, y)
-        y = s*y
-    end subroutine
-    subroutine mass(x, y)
-        real(dp), intent(in) :: x(:)
-        real(dp), intent(out) :: y(:)
-        y = s*s*x
-    end subroutine
-    subroutine mass_solve(x, y, code)
-        real(dp), intent(in) :: x(:)
-        real(dp), intent(out) :: y(:)
-        integer, intent(out) :: code
-        y = x/(s*s)
-        code = 0
-    end subroutine
-    subroutine diag_k(x, y)
-        real(dp), intent(in) :: x(:)
-        real(dp), intent(out) :: y(:)
-        integer :: k
-        y = [(real((k + 1)*k*k, dp)*x(k), k=1, size(x))]
-    end subroutine
-    subroutine diag_mass(x, y)
-        real(dp), intent(in) :: x(:)
-        real(dp), intent(out) :: y(:)
-        integer :: k
-        y = [(real(k + 1, dp)*x(k), k=1, size(x))]
-    end subroutine
-    subroutine shift_solve(x, y, code)
-        real(dp), intent(in) :: x(:)
-        real(dp), intent(out) :: y(:)
-        integer, intent(out) :: code
-        integer :: k
-        code = 1
-        if (fail_solve) return
-        y = [(x(k)/(real(k + 1, dp)*(real(k*k, dp) - shift)), k=1, size(x))]
-        code = 0
-    end subroutine
-    subroutine nonnormal(x, y)
-        complex(dp), intent(in) :: x(:)
-        complex(dp), intent(out) :: y(:)
-        integer :: k
-        y = [(cmplx(k, 0.1_dp*k, dp)*x(k), k=1, size(x))]
-        y(:size(x) - 1) = y(:size(x) - 1) + cmplx(0.2_dp, 0.15_dp, dp)*x(2:)
-    end subroutine
-    subroutine real_nonnormal(x, y)
-        real(dp), intent(in) :: x(:)
-        real(dp), intent(out) :: y(:)
-        integer :: k
-        y = [(real(k, dp)*x(k), k=1, size(x))]
-        y(:size(x) - 1) = y(:size(x) - 1) + 0.2_dp*x(2:)
-    end subroutine
-    subroutine transform(x, y, code)
-        complex(dp), intent(in) :: x(:)
-        complex(dp), intent(out) :: y(:)
-        integer, intent(out) :: code
-        call nonnormal(x, y)
-        y = 2*y + x
-        code = 0
-    end subroutine
-    function map(t) result(v)
-        complex(dp), intent(in) :: t
-        complex(dp) :: v
-        v = (t - 1)/2
-    end function
-    subroutine repeated(x, y)
-        real(dp), intent(in) :: x(:)
-        real(dp), intent(out) :: y(:)
-        integer :: k
-        y = [(real(max(1, k - 1), dp)*x(k), k=1, size(x))]
-    end subroutine
-    subroutine complex_hermitian(x, y)
-        complex(dp), intent(in) :: x(:)
-        complex(dp), intent(out) :: y(:)
-        integer :: k
-        y = 2*x
-        do k = 1, size(x) - 1
-            y(k) = y(k) + cmplx(0.0_dp, 1.0_dp, dp)*x(k + 1)
-            y(k + 1) = y(k + 1) - cmplx(0.0_dp, 1.0_dp, dp)*x(k)
-        end do
-    end subroutine
-    subroutine inertia(t, negative, zero, positive, code)
-        real(dp), intent(in) :: t
-        integer, intent(out) :: negative, zero, positive, code
-        integer :: k
-        negative = 0
-        zero = 0
-        do k = 1, n
-            if (real(k*k, dp) < t) negative = negative + 1
-            if (real(k*k, dp) == t) zero = zero + 1
-        end do
-        positive = n - negative - zero
-        code = 0
-    end subroutine
-    subroutine single_diag(x, y)
-        real(sp), intent(in) :: x(:)
-        real(sp), intent(out) :: y(:)
-        integer :: k
-        y = [(real(k, sp)*x(k), k=1, size(x))]
-    end subroutine
-    subroutine single_complex(x, y)
-        complex(sp), intent(in) :: x(:)
-        complex(sp), intent(out) :: y(:)
-        integer :: k
-        y = [(cmplx(k, k, sp)*x(k), k=1, size(x))]
     end subroutine
 end program

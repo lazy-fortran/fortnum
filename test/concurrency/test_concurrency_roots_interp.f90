@@ -1,3 +1,27 @@
+module concurrency_roots_interp_callbacks
+    ! Module procedures, not internal ones: Flang passes internal procedures through
+    ! stack trampolines, which macOS on arm64 cannot execute.
+    use, intrinsic :: iso_fortran_env, only: dp => real64
+    implicit none
+
+contains
+
+    ! Fixed problem: root of x*x-2 = 0 at sqrt(2). No ctx, no shared state.
+    pure function f_sq(x) result(y)
+        real(dp), intent(in) :: x
+        real(dp)             :: y
+        y = x*x - 2.0_dp
+    end function f_sq
+
+    pure subroutine fdf_sq(x, fx, dfx)
+        real(dp), intent(in)  :: x
+        real(dp), intent(out) :: fx, dfx
+        fx  = x*x - 2.0_dp
+        dfx = 2.0_dp*x
+    end subroutine fdf_sq
+
+end module concurrency_roots_interp_callbacks
+
 program test_concurrency_roots_interp
     ! M5.1 concurrency: roots (bisect/newton/brent) and interp/polynomial.
     ! These routines hold no caller-owned mutable state across calls and write
@@ -12,6 +36,7 @@ program test_concurrency_roots_interp
     use fortnum_roots, only: root_bisect, root_newton, root_brent
     use fortnum_interp, only: grid_search
     use fortnum_polynomial, only: lagrange_weights, lagrange_deriv_weights
+    use concurrency_roots_interp_callbacks, only: f_sq, fdf_sq
     implicit none
 
     ! root_fn_t / root_fn_df_t take no ctx, so the problem cannot be varied per
@@ -57,19 +82,7 @@ program test_concurrency_roots_interp
 
 contains
 
-    ! Fixed problem: root of x*x-2 = 0 at sqrt(2). No ctx, no shared state.
-    pure function f_sq(x) result(y)
-        real(dp), intent(in) :: x
-        real(dp)             :: y
-        y = x*x - 2.0_dp
-    end function f_sq
 
-    pure subroutine fdf_sq(x, fx, dfx)
-        real(dp), intent(in)  :: x
-        real(dp), intent(out) :: fx, dfx
-        fx  = x*x - 2.0_dp
-        dfx = 2.0_dp*x
-    end subroutine fdf_sq
 
     subroutine serial_bisect()
         type(fortnum_status_t) :: st

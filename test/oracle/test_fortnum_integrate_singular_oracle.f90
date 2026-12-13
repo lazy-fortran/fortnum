@@ -1,3 +1,45 @@
+module fortnum_integrate_singular_oracle_callbacks
+    ! Module procedures, not internal ones: Flang passes internal procedures through
+    ! stack trampolines, which macOS on arm64 cannot execute.
+    use, intrinsic :: iso_fortran_env, only: dp => real64
+    implicit none
+    integer :: active_qagiu_case
+    integer :: active_qagp_case
+
+contains
+
+    ! QAGP integrands. Case ids match the python generator.
+    function dispatch_qagp(x, ctx) result(fx)
+        real(dp), intent(in) :: x
+        class(*), intent(in), optional :: ctx
+        real(dp) :: fx
+        select case (active_qagp_case)
+        case (0);  fx = abs(x - 0.5_dp)**(-0.5_dp)
+        case (1);  fx = abs(x - 1.0_dp/3.0_dp)**(-0.5_dp)
+        case (2);  fx = abs(x - 0.3_dp) + abs(x - 0.7_dp)
+        case (3);  fx = log(abs(x - 0.5_dp))
+        case default; fx = 0.0_dp
+        end select
+    end function dispatch_qagp
+
+    ! QAGIU integrands. Case ids match the python generator.
+    function dispatch_qagiu(x, ctx) result(fx)
+        real(dp), intent(in) :: x
+        class(*), intent(in), optional :: ctx
+        real(dp) :: fx
+        select case (active_qagiu_case)
+        case (0);  fx = exp(-x)
+        case (1);  fx = 1.0_dp/(1.0_dp + x*x)
+        case (2);  fx = exp(-x)
+        case (3);  fx = exp(x)
+        case (4);  fx = exp(-x*x)
+        case (5);  fx = 1.0_dp/(1.0_dp + x*x)
+        case default; fx = 0.0_dp
+        end select
+    end function dispatch_qagiu
+
+end module fortnum_integrate_singular_oracle_callbacks
+
 program test_fortnum_integrate_singular_oracle
     ! Verify integrate_qagp / integrate_qagiu against scipy.integrate.quad
     ! (QUADPACK dqagp/dqagi) reference values in
@@ -19,12 +61,12 @@ program test_fortnum_integrate_singular_oracle
     use fortnum_integrate, only: integrate_qagp, integrate_qagiu, &
         integrate_workspace_t, integrate_epstab_t, &
         integrate_result_t
+    use fortnum_integrate_singular_oracle_callbacks, only: dispatch_qagiu, dispatch_qagp, active_qagp_case, active_qagiu_case
     implicit none
 
     character(len=4096) :: qagp_path, qagiu_path
     integer :: arglen, argstat, nfail
 
-    integer :: active_qagp_case, active_qagiu_case
 
     call get_command_argument(1, qagp_path, arglen, argstat)
     if (argstat /= 0 .or. arglen == 0) then
@@ -184,34 +226,6 @@ contains
         read (buf, *, iostat=stat) cid, boundv, infv, refv
     end subroutine parse_qagiu
 
-    ! QAGP integrands. Case ids match the python generator.
-    function dispatch_qagp(x, ctx) result(fx)
-        real(dp), intent(in) :: x
-        class(*), intent(in), optional :: ctx
-        real(dp) :: fx
-        select case (active_qagp_case)
-        case (0);  fx = abs(x - 0.5_dp)**(-0.5_dp)
-        case (1);  fx = abs(x - 1.0_dp/3.0_dp)**(-0.5_dp)
-        case (2);  fx = abs(x - 0.3_dp) + abs(x - 0.7_dp)
-        case (3);  fx = log(abs(x - 0.5_dp))
-        case default; fx = 0.0_dp
-        end select
-    end function dispatch_qagp
 
-    ! QAGIU integrands. Case ids match the python generator.
-    function dispatch_qagiu(x, ctx) result(fx)
-        real(dp), intent(in) :: x
-        class(*), intent(in), optional :: ctx
-        real(dp) :: fx
-        select case (active_qagiu_case)
-        case (0);  fx = exp(-x)
-        case (1);  fx = 1.0_dp/(1.0_dp + x*x)
-        case (2);  fx = exp(-x)
-        case (3);  fx = exp(x)
-        case (4);  fx = exp(-x*x)
-        case (5);  fx = 1.0_dp/(1.0_dp + x*x)
-        case default; fx = 0.0_dp
-        end select
-    end function dispatch_qagiu
 
 end program test_fortnum_integrate_singular_oracle

@@ -1,8 +1,99 @@
+module fortnum_cquad_callbacks
+    ! Module procedures, not internal ones: Flang passes internal procedures through
+    ! stack trampolines, which macOS on arm64 cannot execute.
+    use, intrinsic :: iso_fortran_env, only: dp => real64
+    implicit none
+
+contains
+
+    function f_x4(x, ctx) result(y)
+        real(dp), intent(in) :: x
+        class(*), intent(in), optional :: ctx
+        real(dp) :: y
+        y = x**4
+    end function f_x4
+
+    function f_exp(x, ctx) result(y)
+        real(dp), intent(in) :: x
+        class(*), intent(in), optional :: ctx
+        real(dp) :: y
+        y = exp(x)
+    end function f_exp
+
+    function f_recip(x, ctx) result(y)
+        real(dp), intent(in) :: x
+        class(*), intent(in), optional :: ctx
+        real(dp) :: y
+        y = 1.0_dp/(1.0_dp + x)
+    end function f_recip
+
+    function f_expm(x, ctx) result(y)
+        real(dp), intent(in) :: x
+        class(*), intent(in), optional :: ctx
+        real(dp) :: y
+        y = exp(-x)
+    end function f_expm
+
+    function f_sin(x, ctx) result(y)
+        real(dp), intent(in) :: x
+        class(*), intent(in), optional :: ctx
+        real(dp) :: y
+        y = sin(x)
+    end function f_sin
+
+    function f_sqrt(x, ctx) result(y)
+        real(dp), intent(in) :: x
+        class(*), intent(in), optional :: ctx
+        real(dp) :: y
+        y = sqrt(x)
+    end function f_sqrt
+
+    function f_maxw(x, ctx) result(y)
+        real(dp), intent(in) :: x
+        class(*), intent(in), optional :: ctx
+        real(dp) :: y
+        y = x*x*exp(-x*x)
+    end function f_maxw
+
+    function f_alias(x, ctx) result(y)
+        real(dp), intent(in) :: x
+        class(*), intent(in), optional :: ctx
+        real(dp) :: y, theta
+        theta = acos(max(-1.0_dp, min(1.0_dp, x)))
+        y = cos(40.0_dp*theta) + alias_coeff()*cos(44.0_dp*theta)
+    end function f_alias
+
+    function f_xlogx(x, ctx) result(y)
+        real(dp), intent(in) :: x
+        class(*), intent(in), optional :: ctx
+        real(dp) :: y
+        y = x*log(x)
+    end function f_xlogx
+
+    pure function alias_coeff() result(c)
+        real(dp) :: c
+        c = (cheb_int(24) - cheb_int(8))/(cheb_int(12) - cheb_int(20))
+    end function alias_coeff
+
+    ! integral of T_k over [-1,1]: 0 for odd k, 2/(1-k^2) for even k.
+    pure function cheb_int(k) result(v)
+        integer, intent(in) :: k
+        real(dp) :: v
+        if (mod(k, 2) == 1) then
+            v = 0.0_dp
+        else
+            v = 2.0_dp/(1.0_dp - real(k, dp)**2)
+        end if
+    end function cheb_int
+
+end module fortnum_cquad_callbacks
+
 program test_fortnum_cquad
     use, intrinsic :: iso_fortran_env, only: dp => real64
     use fortnum_cquad, only: integrate_cquad
     use fortnum_integrate, only: integrate_integrand_t
     use fortnum_status, only: fortnum_status_t, FORTNUM_OK
+    use fortnum_cquad_callbacks, only: alias_coeff, f_alias, f_exp, f_expm, f_maxw, f_recip, f_sin, f_sqrt, f_x4, f_xlogx, cheb_int
     implicit none
 
     real(dp), parameter :: PI = acos(-1.0_dp)
@@ -64,91 +155,22 @@ contains
         end if
     end subroutine check
 
-    function f_x4(x, ctx) result(y)
-        real(dp), intent(in) :: x
-        class(*), intent(in), optional :: ctx
-        real(dp) :: y
-        y = x**4
-    end function f_x4
 
-    function f_exp(x, ctx) result(y)
-        real(dp), intent(in) :: x
-        class(*), intent(in), optional :: ctx
-        real(dp) :: y
-        y = exp(x)
-    end function f_exp
 
-    function f_recip(x, ctx) result(y)
-        real(dp), intent(in) :: x
-        class(*), intent(in), optional :: ctx
-        real(dp) :: y
-        y = 1.0_dp/(1.0_dp + x)
-    end function f_recip
 
-    function f_expm(x, ctx) result(y)
-        real(dp), intent(in) :: x
-        class(*), intent(in), optional :: ctx
-        real(dp) :: y
-        y = exp(-x)
-    end function f_expm
 
-    function f_sin(x, ctx) result(y)
-        real(dp), intent(in) :: x
-        class(*), intent(in), optional :: ctx
-        real(dp) :: y
-        y = sin(x)
-    end function f_sin
 
-    function f_sqrt(x, ctx) result(y)
-        real(dp), intent(in) :: x
-        class(*), intent(in), optional :: ctx
-        real(dp) :: y
-        y = sqrt(x)
-    end function f_sqrt
 
-    function f_maxw(x, ctx) result(y)
-        real(dp), intent(in) :: x
-        class(*), intent(in), optional :: ctx
-        real(dp) :: y
-        y = x*x*exp(-x*x)
-    end function f_maxw
 
-    ! integral of T_k over [-1,1]: 0 for odd k, 2/(1-k^2) for even k.
-    pure function cheb_int(k) result(v)
-        integer, intent(in) :: k
-        real(dp) :: v
-        if (mod(k, 2) == 1) then
-            v = 0.0_dp
-        else
-            v = 2.0_dp/(1.0_dp - real(k, dp)**2)
-        end if
-    end function cheb_int
 
     ! On the 33-node grid T40 aliases to T24 and T44 to T20; on the 17-node
     ! subset they alias to T8 and T12. c equates the two rule sums.
-    pure function alias_coeff() result(c)
-        real(dp) :: c
-        c = (cheb_int(24) - cheb_int(8))/(cheb_int(12) - cheb_int(20))
-    end function alias_coeff
 
     pure function alias_truth() result(v)
         real(dp) :: v
         v = cheb_int(40) + alias_coeff()*cheb_int(44)
     end function alias_truth
 
-    function f_alias(x, ctx) result(y)
-        real(dp), intent(in) :: x
-        class(*), intent(in), optional :: ctx
-        real(dp) :: y, theta
-        theta = acos(max(-1.0_dp, min(1.0_dp, x)))
-        y = cos(40.0_dp*theta) + alias_coeff()*cos(44.0_dp*theta)
-    end function f_alias
 
-    function f_xlogx(x, ctx) result(y)
-        real(dp), intent(in) :: x
-        class(*), intent(in), optional :: ctx
-        real(dp) :: y
-        y = x*log(x)
-    end function f_xlogx
 
 end program test_fortnum_cquad

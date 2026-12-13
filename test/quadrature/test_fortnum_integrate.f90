@@ -1,3 +1,52 @@
+module fortnum_integrate_callbacks
+    ! Module procedures, not internal ones: Flang passes internal procedures through
+    ! stack trampolines, which macOS on arm64 cannot execute.
+    use, intrinsic :: iso_fortran_env, only: dp => real64
+    implicit none
+
+contains
+
+    ! 3x^2 + 2x + 1 on [0,2] = 14, GK integrates a cubic exactly on one panel.
+    function f_poly(x, ctx) result(fx)
+        real(dp), intent(in) :: x
+        class(*), intent(in), optional :: ctx
+        real(dp) :: fx
+        fx = 3.0_dp*x**2 + 2.0_dp*x + 1.0_dp
+    end function f_poly
+
+    function f_exp(x, ctx) result(fx)
+        real(dp), intent(in) :: x
+        class(*), intent(in), optional :: ctx
+        real(dp) :: fx
+        fx = exp(x)
+    end function f_exp
+
+    function f_osc(x, ctx) result(fx)
+        real(dp), intent(in) :: x
+        class(*), intent(in), optional :: ctx
+        real(dp) :: fx
+        fx = sin(10.0_dp*x)
+    end function f_osc
+
+    ! Peaked Lorentzian 1/(1 + ((x-c)/w)^2) with c, w threaded via ctx.
+    function f_lorentz(x, ctx) result(fx)
+        real(dp), intent(in) :: x
+        class(*), intent(in), optional :: ctx
+        real(dp) :: fx
+        real(dp) :: c, w
+        c = 0.5_dp
+        w = 1.0e-3_dp
+        if (present(ctx)) then
+            select type (ctx)
+            type is (real(dp))
+                w = ctx
+            end select
+        end if
+        fx = 1.0_dp/(1.0_dp + ((x - c)/w)**2)
+    end function f_lorentz
+
+end module fortnum_integrate_callbacks
+
 program test_fortnum_integrate
     ! Behavioral tests for the QAG/QAGS adaptive integrator. Analytic integrals
     ! check value and reported error; status tests check the domain/convergence
@@ -10,6 +59,7 @@ program test_fortnum_integrate
     use fortnum_integrate, only: integrate, integrate_qag, integrate_qags, &
         integrate_workspace_t, integrate_epstab_t, &
         integrate_result_t
+    use fortnum_integrate_callbacks, only: f_exp, f_lorentz, f_osc, f_poly
     implicit none
 
     real(dp), parameter :: PI = 3.14159265358979323846264338327950288_dp
@@ -55,44 +105,9 @@ contains
         end if
     end subroutine check_close
 
-    ! 3x^2 + 2x + 1 on [0,2] = 14, GK integrates a cubic exactly on one panel.
-    function f_poly(x, ctx) result(fx)
-        real(dp), intent(in) :: x
-        class(*), intent(in), optional :: ctx
-        real(dp) :: fx
-        fx = 3.0_dp*x**2 + 2.0_dp*x + 1.0_dp
-    end function f_poly
 
-    function f_exp(x, ctx) result(fx)
-        real(dp), intent(in) :: x
-        class(*), intent(in), optional :: ctx
-        real(dp) :: fx
-        fx = exp(x)
-    end function f_exp
 
-    function f_osc(x, ctx) result(fx)
-        real(dp), intent(in) :: x
-        class(*), intent(in), optional :: ctx
-        real(dp) :: fx
-        fx = sin(10.0_dp*x)
-    end function f_osc
 
-    ! Peaked Lorentzian 1/(1 + ((x-c)/w)^2) with c, w threaded via ctx.
-    function f_lorentz(x, ctx) result(fx)
-        real(dp), intent(in) :: x
-        class(*), intent(in), optional :: ctx
-        real(dp) :: fx
-        real(dp) :: c, w
-        c = 0.5_dp
-        w = 1.0e-3_dp
-        if (present(ctx)) then
-            select type (ctx)
-                type is (real(dp))
-                w = ctx
-            end select
-        end if
-        fx = 1.0_dp/(1.0_dp + ((x - c)/w)**2)
-    end function f_lorentz
 
     subroutine test_polynomial()
         type(integrate_workspace_t) :: ws

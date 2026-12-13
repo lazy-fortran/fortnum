@@ -1,3 +1,33 @@
+module fortnum_cquad_oracle_callbacks
+    ! Module procedures, not internal ones: Flang passes internal procedures through
+    ! stack trampolines, which macOS on arm64 cannot execute.
+    use, intrinsic :: iso_fortran_env, only: dp => real64
+    implicit none
+    integer :: active_case
+
+contains
+
+    ! Integrand dispatcher; case ids match gen_cquad_tables.py.
+    function dispatch(x, ctx) result(fx)
+        real(dp), intent(in) :: x
+        class(*), intent(in), optional :: ctx
+        real(dp) :: fx
+        select case (active_case)
+        case (0);  fx = 3.0_dp*x**2 + 2.0_dp*x + 1.0_dp
+        case (1);  fx = exp(x)
+        case (2);  fx = 1.0_dp/(1.0_dp + x*x)
+        case (3);  fx = exp(-x*x)
+        case (4);  fx = sqrt(x)
+        case (5);  fx = x*x*exp(-x*x)
+        case (6);  fx = x**4*exp(-x*x)
+        case (7);  fx = x*exp(-x)
+        case (8);  fx = cos(5.0_dp*x)*exp(-x)
+        case default; fx = 0.0_dp
+        end select
+    end function dispatch
+
+end module fortnum_cquad_oracle_callbacks
+
 program test_fortnum_cquad_oracle
     ! Verify integrate_cquad against scipy.integrate.quad (QUADPACK) reference
     ! values in test/oracle/data/cquad.csv. Both integrators converge to the
@@ -9,11 +39,11 @@ program test_fortnum_cquad_oracle
     use, intrinsic :: iso_fortran_env, only: dp => real64, error_unit
     use fortnum_status, only: fortnum_status_t, FORTNUM_OK
     use fortnum_cquad, only: integrate_cquad
+    use fortnum_cquad_oracle_callbacks, only: dispatch, active_case
     implicit none
 
     character(len=4096) :: path
     integer :: arglen, argstat, nfail
-    integer :: active_case
 
     call get_command_argument(1, path, arglen, argstat)
     if (argstat /= 0 .or. arglen == 0) then
@@ -95,23 +125,5 @@ contains
         read (buf, *, iostat=stat) case_id, av, bv, refv
     end subroutine parse_row
 
-    ! Integrand dispatcher; case ids match gen_cquad_tables.py.
-    function dispatch(x, ctx) result(fx)
-        real(dp), intent(in) :: x
-        class(*), intent(in), optional :: ctx
-        real(dp) :: fx
-        select case (active_case)
-        case (0);  fx = 3.0_dp*x**2 + 2.0_dp*x + 1.0_dp
-        case (1);  fx = exp(x)
-        case (2);  fx = 1.0_dp/(1.0_dp + x*x)
-        case (3);  fx = exp(-x*x)
-        case (4);  fx = sqrt(x)
-        case (5);  fx = x*x*exp(-x*x)
-        case (6);  fx = x**4*exp(-x*x)
-        case (7);  fx = x*exp(-x)
-        case (8);  fx = cos(5.0_dp*x)*exp(-x)
-        case default; fx = 0.0_dp
-        end select
-    end function dispatch
 
 end program test_fortnum_cquad_oracle

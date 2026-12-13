@@ -1,3 +1,41 @@
+module concurrency_integrate_callbacks
+    ! Module procedures, not internal ones: Flang passes internal procedures through
+    ! stack trampolines, which macOS on arm64 cannot execute.
+    use, intrinsic :: iso_fortran_env, only: dp => real64
+    implicit none
+
+contains
+
+    function f_lorentz(x, ctx) result(fx)
+        real(dp), intent(in) :: x
+        class(*), intent(in), optional :: ctx
+        real(dp) :: fx, w
+        w = 1.0e-2_dp
+        if (present(ctx)) then
+            select type (ctx)
+            type is (real(dp))
+                w = ctx
+            end select
+        end if
+        fx = 1.0_dp/(1.0_dp + ((x - 0.5_dp)/w)**2)
+    end function f_lorentz
+
+    function f_recip(x, ctx) result(fx)
+        real(dp), intent(in) :: x
+        class(*), intent(in), optional :: ctx
+        real(dp) :: fx
+        fx = 1.0_dp/(1.0_dp + x*x) ! integral 0..inf = pi/2
+    end function f_recip
+
+    function f_sqrtsing(x, ctx) result(fx)
+        real(dp), intent(in) :: x
+        class(*), intent(in), optional :: ctx
+        real(dp) :: fx
+        fx = 1.0_dp/sqrt(abs(x - 0.5_dp)) ! integrable singularity at 0.5
+    end function f_sqrtsing
+
+end module concurrency_integrate_callbacks
+
 program test_concurrency_integrate
     ! M5.1 concurrency: quadrature (gauss_legendre) and adaptive integration
     ! (QAG/QAGS/QAGP/QAGIU). The adaptive drivers carry caller-owned
@@ -15,6 +53,7 @@ program test_concurrency_integrate
         integrate_qagp, integrate_qagiu, &
         integrate_workspace_t, integrate_epstab_t, &
         integrate_result_t
+    use concurrency_integrate_callbacks, only: f_lorentz, f_recip, f_sqrtsing
     implicit none
 
     integer, parameter :: nprob = 256
@@ -55,33 +94,8 @@ program test_concurrency_integrate
 
 contains
 
-    function f_lorentz(x, ctx) result(fx)
-        real(dp), intent(in) :: x
-        class(*), intent(in), optional :: ctx
-        real(dp) :: fx, w
-        w = 1.0e-2_dp
-        if (present(ctx)) then
-            select type (ctx)
-                type is (real(dp))
-                w = ctx
-            end select
-        end if
-        fx = 1.0_dp/(1.0_dp + ((x - 0.5_dp)/w)**2)
-    end function f_lorentz
 
-    function f_recip(x, ctx) result(fx)
-        real(dp), intent(in) :: x
-        class(*), intent(in), optional :: ctx
-        real(dp) :: fx
-        fx = 1.0_dp/(1.0_dp + x*x) ! integral 0..inf = pi/2
-    end function f_recip
 
-    function f_sqrtsing(x, ctx) result(fx)
-        real(dp), intent(in) :: x
-        class(*), intent(in), optional :: ctx
-        real(dp) :: fx
-        fx = 1.0_dp/sqrt(abs(x - 0.5_dp)) ! integrable singularity at 0.5
-    end function f_sqrtsing
 
     ! gauss_legendre fills caller-owned x,w; each thread owns its own arrays.
     subroutine check_gauss_legendre()

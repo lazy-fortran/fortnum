@@ -1,3 +1,51 @@
+module fortnum_multiroot_hybrids_step_tol_callbacks
+    ! Module procedures, not internal ones: Flang passes internal procedures through
+    ! stack trampolines, which macOS on arm64 cannot execute.
+    use, intrinsic :: iso_fortran_env, only: dp => real64, int64
+    implicit none
+    integer(int64), parameter :: MASK52 = 2_int64**52 - 1
+    real(dp) :: noise
+    integer :: nfev
+
+contains
+
+    subroutine system_fn(x, f, ctx)
+        real(dp), intent(in) :: x(:)
+        real(dp), intent(out) :: f(:)
+        class(*), intent(in), optional :: ctx
+        real(dp) :: shift
+        integer :: i, m
+
+        nfev = nfev + 1
+        shift = 0.0_dp
+        if (present(ctx)) then
+            select type (ctx)
+            type is (real(dp))
+                shift = ctx
+            end select
+        end if
+        m = size(x)
+        do i = 1, m
+            f(i) = (3.0_dp - 2.0_dp*x(i))*x(i) + 1.0_dp + shift
+            if (i > 1) f(i) = f(i) - x(i - 1)
+            if (i < m) f(i) = f(i) - 2.0_dp*x(i + 1)
+            f(i) = f(i) + noise * bit_noise(x(i))
+        end do
+    end subroutine system_fn
+
+    pure real(dp) function bit_noise(x)
+        real(dp), intent(in) :: x
+        integer(int64) :: h
+
+        h = transfer(x, h)
+        h = ieor(h, ishft(h, 13))
+        h = ieor(h, ishft(h, -7))
+        h = ieor(h, ishft(h, 17))
+        bit_noise = real(iand(h, MASK52), dp) / 2.0_dp**52 - 0.5_dp
+    end function bit_noise
+
+end module fortnum_multiroot_hybrids_step_tol_callbacks
+
 program test_fortnum_multiroot_hybrids_step_tol
     ! Step-size convergence of multiroot_hybrids (optional step_tol).
     !
@@ -14,13 +62,13 @@ program test_fortnum_multiroot_hybrids_step_tol
     use, intrinsic :: iso_fortran_env, only: dp => real64, int64, error_unit
     use fortnum_multiroot, only: multiroot_hybrids, multiroot_hybrids_warm_t
     use fortnum_status, only: fortnum_status_t, FORTNUM_OK
+    use fortnum_multiroot_hybrids_step_tol_callbacks, only: system_fn, noise, nfev
     implicit none
 
     integer, parameter :: N = 8
     real(dp), parameter :: FTOL = 1.0e-12_dp, STEP = 1.0e-8_dp
-    integer(int64), parameter :: MASK52 = 2_int64**52 - 1
-    integer :: nfev, nfail
-    real(dp) :: noise, xref(N), x(N), xftol(N), x0(N)
+    integer :: nfail
+    real(dp) :: xref(N), x(N), xftol(N), x0(N)
     type(fortnum_status_t) :: status
     integer :: nfev_ftol, nfev_step
 
@@ -116,39 +164,6 @@ contains
         end if
     end subroutine expect
 
-    subroutine system_fn(x, f, ctx)
-        real(dp), intent(in) :: x(:)
-        real(dp), intent(out) :: f(:)
-        class(*), intent(in), optional :: ctx
-        real(dp) :: shift
-        integer :: i, m
 
-        nfev = nfev + 1
-        shift = 0.0_dp
-        if (present(ctx)) then
-            select type (ctx)
-                type is (real(dp))
-                shift = ctx
-            end select
-        end if
-        m = size(x)
-        do i = 1, m
-            f(i) = (3.0_dp - 2.0_dp*x(i))*x(i) + 1.0_dp + shift
-            if (i > 1) f(i) = f(i) - x(i - 1)
-            if (i < m) f(i) = f(i) - 2.0_dp*x(i + 1)
-            f(i) = f(i) + noise * bit_noise(x(i))
-        end do
-    end subroutine system_fn
-
-    pure real(dp) function bit_noise(x)
-        real(dp), intent(in) :: x
-        integer(int64) :: h
-
-        h = transfer(x, h)
-        h = ieor(h, ishft(h, 13))
-        h = ieor(h, ishft(h, -7))
-        h = ieor(h, ishft(h, 17))
-        bit_noise = real(iand(h, MASK52), dp) / 2.0_dp**52 - 0.5_dp
-    end function bit_noise
 
 end program test_fortnum_multiroot_hybrids_step_tol
