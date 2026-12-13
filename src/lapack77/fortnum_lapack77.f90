@@ -364,6 +364,7 @@ end subroutine zherk
 
 subroutine dgesv(n, nrhs, a, lda, ipiv, b, ldb, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_lu, only: fortnum_dgesv
     integer, intent(in) :: n, nrhs, lda, ldb
     real(dp), intent(inout) :: a(lda, *), b(ldb, *)
@@ -374,6 +375,7 @@ end subroutine dgesv
 
 subroutine zgesv(n, nrhs, a, lda, ipiv, b, ldb, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_lu, only: fortnum_zgesv
     integer, intent(in) :: n, nrhs, lda, ldb
     complex(dp), intent(inout) :: a(lda, *), b(ldb, *)
@@ -384,6 +386,7 @@ end subroutine zgesv
 
 subroutine dgetrf(m, n, a, lda, ipiv, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_lu, only: fortnum_dgetrf
     integer, intent(in) :: m, n, lda
     real(dp), intent(inout) :: a(lda, *)
@@ -394,6 +397,7 @@ end subroutine dgetrf
 
 subroutine zgetrf(m, n, a, lda, ipiv, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_lu, only: fortnum_zgetrf
     integer, intent(in) :: m, n, lda
     complex(dp), intent(inout) :: a(lda, *)
@@ -404,6 +408,7 @@ end subroutine zgetrf
 
 subroutine dgetrs(trans, n, nrhs, a, lda, ipiv, b, ldb, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_lu, only: fortnum_dgetrs
     character, intent(in) :: trans
     integer, intent(in) :: n, nrhs, lda, ldb, ipiv(*)
@@ -416,6 +421,7 @@ end subroutine dgetrs
 
 subroutine zgetrs(trans, n, nrhs, a, lda, ipiv, b, ldb, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_lu, only: fortnum_zgetrs
     character, intent(in) :: trans
     integer, intent(in) :: n, nrhs, lda, ldb, ipiv(*)
@@ -428,6 +434,7 @@ end subroutine zgetrs
 
 subroutine dpbsv(uplo, n, kd, nrhs, ab, ldab, b, ldb, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_band_chol, only: fortnum_dpbsv
     character, intent(in) :: uplo
     integer, intent(in) :: n, kd, nrhs, ldab, ldb
@@ -439,6 +446,7 @@ end subroutine dpbsv
 
 subroutine dpbtrf(uplo, n, kd, ab, ldab, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_band_chol, only: fortnum_dpbtrf
     character, intent(in) :: uplo
     integer, intent(in) :: n, kd, ldab
@@ -450,6 +458,7 @@ end subroutine dpbtrf
 
 subroutine dpbtrs(uplo, n, kd, nrhs, ab, ldab, b, ldb, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_band_chol, only: fortnum_dpbtrs
     character, intent(in) :: uplo
     integer, intent(in) :: n, kd, nrhs, ldab, ldb
@@ -462,6 +471,7 @@ end subroutine dpbtrs
 
 subroutine dgbsv(n, kl, ku, nrhs, ab, ldab, ipiv, b, ldb, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_lu, only: fortnum_dgbsv
     integer, intent(in) :: n, kl, ku, nrhs, ldab, ldb
     real(dp), intent(inout) :: ab(ldab, *), b(ldb, *)
@@ -472,6 +482,7 @@ end subroutine dgbsv
 
 subroutine zgbsv(n, kl, ku, nrhs, ab, ldab, ipiv, b, ldb, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_lu, only: fortnum_zgbsv
     integer, intent(in) :: n, kl, ku, nrhs, ldab, ldb
     complex(dp), intent(inout) :: ab(ldab, *), b(ldb, *)
@@ -482,6 +493,7 @@ end subroutine zgbsv
 
 subroutine dgbtrf(m, n, kl, ku, ab, ldab, ipiv, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_lu, only: fortnum_dgbtrf
     integer, intent(in) :: m, n, kl, ku, ldab
     real(dp), intent(inout) :: ab(ldab, *)
@@ -492,6 +504,7 @@ end subroutine dgbtrf
 
 subroutine zgbtrf(m, n, kl, ku, ab, ldab, ipiv, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_lu, only: fortnum_zgbtrf
     integer, intent(in) :: m, n, kl, ku, ldab
     complex(dp), intent(inout) :: ab(ldab, *)
@@ -502,6 +515,7 @@ end subroutine zgbtrf
 
 subroutine dgbtrs(trans, n, kl, ku, nrhs, ab, ldab, ipiv, b, ldb, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_lu, only: fortnum_dgbtrs
     character, intent(in) :: trans
     integer, intent(in) :: n, kl, ku, nrhs, ldab, ldb, ipiv(*)
@@ -514,6 +528,7 @@ end subroutine dgbtrs
 
 subroutine zgbtrs(trans, n, kl, ku, nrhs, ab, ldab, ipiv, b, ldb, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_lu, only: fortnum_zgbtrs
     character, intent(in) :: trans
     integer, intent(in) :: n, kl, ku, nrhs, ldab, ldb, ipiv(*)
@@ -526,6 +541,7 @@ end subroutine zgbtrs
 
 subroutine dpotrf(uplo, n, a, lda, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_chol, only: fortnum_dpotrf
     character, intent(in) :: uplo
     integer, intent(in) :: n, lda
@@ -537,6 +553,7 @@ end subroutine dpotrf
 
 subroutine dpotrs(uplo, n, nrhs, a, lda, b, ldb, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_chol, only: fortnum_dpotrs
     character, intent(in) :: uplo
     integer, intent(in) :: n, nrhs, lda, ldb
@@ -549,6 +566,7 @@ end subroutine dpotrs
 
 subroutine dposv(uplo, n, nrhs, a, lda, b, ldb, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_chol, only: fortnum_dposv
     character, intent(in) :: uplo
     integer, intent(in) :: n, nrhs, lda, ldb
@@ -560,6 +578,7 @@ end subroutine dposv
 
 subroutine zposv(uplo, n, nrhs, a, lda, b, ldb, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_chol, only: fortnum_zposv
     character, intent(in) :: uplo
     integer, intent(in) :: n, nrhs, lda, ldb
@@ -571,6 +590,7 @@ end subroutine zposv
 
 subroutine dpstrf(uplo, n, a, lda, piv, rank, tol, work, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_chol, only: fortnum_dpstrf
     character, intent(in) :: uplo
     integer, intent(in) :: n, lda
@@ -584,6 +604,7 @@ end subroutine dpstrf
 
 subroutine dgeqrf(m, n, a, lda, tau, work, lwork, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_qr, only: fortnum_dgeqrf
     integer, intent(in) :: m, n, lda, lwork
     real(dp), intent(inout) :: a(lda, *)
@@ -595,6 +616,7 @@ end subroutine dgeqrf
 
 subroutine dgeqp3(m, n, a, lda, jpvt, tau, work, lwork, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_qr, only: fortnum_dgeqp3
     integer, intent(in) :: m, n, lda, lwork
     real(dp), intent(inout) :: a(lda, *), work(*)
@@ -607,6 +629,7 @@ end subroutine dgeqp3
 
 subroutine dorgqr(m, n, k, a, lda, tau, work, lwork, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_qr, only: fortnum_dorgqr
     integer, intent(in) :: m, n, k, lda, lwork
     real(dp), intent(inout) :: a(lda, *), work(*)
@@ -618,6 +641,7 @@ end subroutine dorgqr
 
 subroutine dormqr(side, trans, m, n, k, a, lda, tau, c, ldc, work, lwork, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_qr, only: fortnum_dormqr
     character, intent(in) :: side, trans
     integer, intent(in) :: m, n, k, lda, ldc, lwork
@@ -631,6 +655,7 @@ end subroutine dormqr
 
 subroutine dgels(trans, m, n, nrhs, a, lda, b, ldb, work, lwork, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_qr, only: fortnum_dgels
     character, intent(in) :: trans
     integer, intent(in) :: m, n, nrhs, lda, ldb, lwork
@@ -643,6 +668,7 @@ end subroutine dgels
 
 subroutine dsyev(jobz, uplo, n, a, lda, w, work, lwork, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_syev, only: fortnum_dsyev
     character, intent(in) :: jobz, uplo
     integer, intent(in) :: n, lda, lwork
@@ -655,6 +681,7 @@ end subroutine dsyev
 
 subroutine dsyevd(jobz, uplo, n, a, lda, w, work, lwork, iwork, liwork, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_syev, only: fortnum_dsyevd
     character, intent(in) :: jobz, uplo
     integer, intent(in) :: n, lda, lwork, liwork
@@ -667,6 +694,7 @@ end subroutine dsyevd
 
 subroutine dstedc(compz, n, d, e, z, ldz, work, lwork, iwork, liwork, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_syev, only: fortnum_dstedc
     character, intent(in) :: compz
     integer, intent(in) :: n, ldz, lwork, liwork
@@ -679,6 +707,7 @@ end subroutine dstedc
 
 subroutine dsbevd(jobz, uplo, n, kd, ab, ldab, w, z, ldz, work, lwork, iwork, liwork, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_syev, only: fortnum_dsbevd
     character, intent(in) :: jobz, uplo
     integer, intent(in) :: n, kd, ldab, ldz, lwork, liwork
@@ -692,6 +721,7 @@ end subroutine dsbevd
 subroutine dsbevx(jobz, range, uplo, n, kd, ab, ldab, q, ldq, vl, vu, il, iu, abstol, m, w, &
         z, ldz, work, iwork, ifail, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_syev, only: fortnum_dsbevx
     character, intent(in) :: jobz, range, uplo
     integer, intent(in) :: n, kd, ldab, ldq, il, iu, ldz
@@ -706,6 +736,7 @@ end subroutine dsbevx
 
 subroutine dgeev(jobvl, jobvr, n, a, lda, wr, wi, vl, ldvl, vr, ldvr, work, lwork, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_geev, only: fortnum_dgeev
     character, intent(in) :: jobvl, jobvr
     integer, intent(in) :: n, lda, ldvl, ldvr, lwork
@@ -718,6 +749,7 @@ end subroutine dgeev
 
 subroutine zgeev(jobvl, jobvr, n, a, lda, w, vl, ldvl, vr, ldvr, work, lwork, rwork, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_geev, only: fortnum_zgeev
     character, intent(in) :: jobvl, jobvr
     integer, intent(in) :: n, lda, ldvl, ldvr, lwork
@@ -731,6 +763,7 @@ end subroutine zgeev
 
 subroutine dgesvd(jobu, jobvt, m, n, a, lda, s, u, ldu, vt, ldvt, work, lwork, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_svd, only: fortnum_dgesvd
     character, intent(in) :: jobu, jobvt
     integer, intent(in) :: m, n, lda, ldu, ldvt, lwork
@@ -743,6 +776,7 @@ end subroutine dgesvd
 
 subroutine dgesdd(jobz, m, n, a, lda, s, u, ldu, vt, ldvt, work, lwork, iwork, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_svd, only: fortnum_dgesdd
     character, intent(in) :: jobz
     integer, intent(in) :: m, n, lda, ldu, ldvt, lwork
@@ -755,6 +789,7 @@ end subroutine dgesdd
 
 subroutine dgelss(m, n, nrhs, a, lda, b, ldb, s, rcond, rank, work, lwork, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_svd, only: fortnum_dgelss
     integer, intent(in) :: m, n, nrhs, lda, ldb, lwork
     real(dp), intent(inout) :: a(lda, *), b(ldb, *)
@@ -767,6 +802,7 @@ end subroutine dgelss
 
 subroutine dgelsd(m, n, nrhs, a, lda, b, ldb, s, rcond, rank, work, lwork, iwork, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_svd, only: fortnum_dgelsd
     integer, intent(in) :: m, n, nrhs, lda, ldb, lwork
     real(dp), intent(inout) :: a(lda, *), b(ldb, *)
@@ -779,6 +815,7 @@ end subroutine dgelsd
 
 subroutine zpotrf(uplo, n, a, lda, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_chol, only: fortnum_zpotrf
     character, intent(in) :: uplo
     integer, intent(in) :: n, lda
@@ -790,6 +827,7 @@ end subroutine zpotrf
 
 subroutine dpotri(uplo, n, a, lda, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_chol, only: fortnum_dpotri
     character, intent(in) :: uplo
     integer, intent(in) :: n, lda
@@ -801,6 +839,7 @@ end subroutine dpotri
 
 subroutine dsytrf(uplo, n, a, lda, ipiv, work, lwork, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_ldlt, only: fortnum_dsytrf
     character, intent(in) :: uplo
     integer, intent(in) :: n, lda, lwork
@@ -812,6 +851,7 @@ end subroutine dsytrf
 
 subroutine dgtsv(n, nrhs, dl, d, du, b, ldb, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_gtsv, only: fortnum_dgtsv
     integer, intent(in) :: n, nrhs, ldb
     real(dp), intent(inout) :: dl(*), d(*), du(*), b(ldb, *)
@@ -822,6 +862,7 @@ end subroutine dgtsv
 
 subroutine zgtsv(n, nrhs, dl, d, du, b, ldb, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_gtsv, only: fortnum_zgtsv
     integer, intent(in) :: n, nrhs, ldb
     complex(dp), intent(inout) :: dl(*), d(*), du(*), b(ldb, *)
@@ -832,6 +873,7 @@ end subroutine zgtsv
 
 subroutine zgecon(norm, n, a, lda, anorm, rcond, work, rwork, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_refine, only: fortnum_zgecon
     character, intent(in) :: norm
     integer, intent(in) :: n, lda
@@ -847,6 +889,7 @@ end subroutine zgecon
 
 subroutine zgeqrf(m, n, a, lda, tau, work, lwork, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_qr, only: fortnum_zgeqrf
     integer, intent(in) :: m, n, lda, lwork
     complex(dp), intent(inout) :: a(lda, *), work(*)
@@ -858,6 +901,7 @@ end subroutine zgeqrf
 
 subroutine zungqr(m, n, k, a, lda, tau, work, lwork, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_qr, only: fortnum_zungqr
     integer, intent(in) :: m, n, k, lda, lwork
     complex(dp), intent(inout) :: a(lda, *), work(*)
@@ -869,6 +913,7 @@ end subroutine zungqr
 
 subroutine dsygv(itype, jobz, uplo, n, a, lda, b, ldb, w, work, lwork, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_syev, only: fortnum_dsygv
     integer, intent(in) :: itype, n, lda, ldb, lwork
     character, intent(in) :: jobz, uplo
@@ -881,6 +926,7 @@ end subroutine dsygv
 
 subroutine zheev(jobz, uplo, n, a, lda, w, work, lwork, rwork, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_syev, only: fortnum_zheev
     character, intent(in) :: jobz, uplo
     integer, intent(in) :: n, lda, lwork
@@ -894,6 +940,7 @@ end subroutine zheev
 
 subroutine zhegv(itype, jobz, uplo, n, a, lda, b, ldb, w, work, lwork, rwork, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_syev, only: fortnum_zhegv
     integer, intent(in) :: itype, n, lda, ldb, lwork
     character, intent(in) :: jobz, uplo
@@ -907,6 +954,7 @@ end subroutine zhegv
 
 subroutine zggev(jobvl, jobvr, n, a, lda, b, ldb, alpha, beta, vl, ldvl, vr, ldvr, work, lwork, rwork, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_ggev, only: fortnum_zggev
     character, intent(in) :: jobvl, jobvr
     integer, intent(in) :: n, lda, ldb, ldvl, ldvr, lwork
@@ -920,6 +968,7 @@ end subroutine zggev
 
 subroutine zgesvd(jobu, jobvt, m, n, a, lda, s, u, ldu, vt, ldvt, work, lwork, rwork, info)
     use fortnum_kinds, only: dp
+    use fortnum_lapack77_checks, only: xerbla
     use fortnum_lapack_svd, only: fortnum_zgesvd
     character, intent(in) :: jobu, jobvt
     integer, intent(in) :: m, n, lda, ldu, ldvt, lwork

@@ -23,7 +23,63 @@ program test_fortnum_lapack77_xerbla
     real(dp) :: a(4, 4), b(4, 4), c(4, 4), x(4), y(4)
     complex(dp) :: z(4, 4), zc(4, 4)
     integer :: ipiv(4), info
-    external :: dgemm, dgemv, dtrsm, dsyr2k, dger, zherk, dgesv, dpotrf
+    interface
+        subroutine dgemm(transa, transb, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc)
+            import :: dp
+            character, intent(in) :: transa, transb
+            integer, intent(in) :: m, n, k, lda, ldb, ldc
+            real(dp), intent(in) :: alpha, beta, a(lda, *), b(ldb, *)
+            real(dp), intent(inout) :: c(ldc, *)
+        end subroutine dgemm
+        subroutine dgemv(trans, m, n, alpha, a, lda, x, incx, beta, y, incy)
+            import :: dp
+            character, intent(in) :: trans
+            integer, intent(in) :: m, n, lda, incx, incy
+            real(dp), intent(in) :: alpha, beta, a(lda, *), x(*)
+            real(dp), intent(inout) :: y(*)
+        end subroutine dgemv
+        subroutine dtrsm(side, uplo, transa, diag, m, n, alpha, a, lda, b, ldb)
+            import :: dp
+            character, intent(in) :: side, uplo, transa, diag
+            integer, intent(in) :: m, n, lda, ldb
+            real(dp), intent(in) :: alpha, a(lda, *)
+            real(dp), intent(inout) :: b(ldb, *)
+        end subroutine dtrsm
+        subroutine dsyr2k(uplo, trans, n, k, alpha, a, lda, b, ldb, beta, c, ldc)
+            import :: dp
+            character, intent(in) :: uplo, trans
+            integer, intent(in) :: n, k, lda, ldb, ldc
+            real(dp), intent(in) :: alpha, beta, a(lda, *), b(ldb, *)
+            real(dp), intent(inout) :: c(ldc, *)
+        end subroutine dsyr2k
+        subroutine dger(m, n, alpha, x, incx, y, incy, a, lda)
+            import :: dp
+            integer, intent(in) :: m, n, incx, incy, lda
+            real(dp), intent(in) :: alpha, x(*), y(*)
+            real(dp), intent(inout) :: a(lda, *)
+        end subroutine dger
+        subroutine zherk(uplo, trans, n, k, alpha, a, lda, beta, c, ldc)
+            import :: dp
+            character, intent(in) :: uplo, trans
+            integer, intent(in) :: n, k, lda, ldc
+            real(dp), intent(in) :: alpha, beta
+            complex(dp), intent(in) :: a(lda, *)
+            complex(dp), intent(inout) :: c(ldc, *)
+        end subroutine zherk
+        subroutine dgesv(n, nrhs, a, lda, ipiv, b, ldb, info)
+            import :: dp
+            integer, intent(in) :: n, nrhs, lda, ldb
+            real(dp), intent(inout) :: a(lda, *), b(ldb, *)
+            integer, intent(out) :: ipiv(*), info
+        end subroutine dgesv
+        subroutine dpotrf(uplo, n, a, lda, info)
+            import :: dp
+            character, intent(in) :: uplo
+            integer, intent(in) :: n, lda
+            real(dp), intent(inout) :: a(lda, *)
+            integer, intent(out) :: info
+        end subroutine dpotrf
+    end interface
 
     a = 1
     b = 1

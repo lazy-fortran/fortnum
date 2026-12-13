@@ -6,7 +6,16 @@ module fortnum_lapack77_checks
     implicit none
     private
     public :: rejected, gemv_info, symv_info, trsv_info, ger_info, gemm_info, &
-        trsm_info, rank_k_info
+        trsm_info, rank_k_info, xerbla
+
+    !> The external error handler, the library's (fortnum_xerbla.f90) or the
+    !> caller's.
+    interface
+        subroutine xerbla(srname, info)
+            character(*), intent(in) :: srname
+            integer, intent(in) :: info
+        end subroutine xerbla
+    end interface
 
 contains
 
@@ -14,7 +23,6 @@ contains
     logical function rejected(name, info)
         character(*), intent(in) :: name
         integer, intent(in) :: info
-        external :: xerbla
         rejected = info /= 0
         if (rejected) call xerbla(name, info)
     end function rejected
