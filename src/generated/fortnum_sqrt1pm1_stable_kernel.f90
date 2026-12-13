@@ -12,6 +12,18 @@
 !     "value": "exact"
 !   }
 ! }
+! accuracy: {
+!   "reference": "mpfr-80-digits",
+!   "evaluation": "emitted expression, binary64, no contraction",
+!   "domain": {"x": [9.0949E-013, 1.9375E+000]},
+!   "samples": 656,
+!   "sampling": "dyadic grid (1 + j/16) 2^-e, j = 0..15, e = 0..40",
+!   "max_ulp": 2.1109E+000,
+!   "rms_ulp": 5.3361E-001,
+!   "worst_input": {"x": 2.2888E-004},
+!   "condition_at_worst": 9.9994E-001,
+!   "precision": "real64"
+! }
 
 module fortnum_generated_sqrt1pm1_stable
     implicit none
