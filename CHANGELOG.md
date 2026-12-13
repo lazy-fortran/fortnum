@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `fortnum_tensor_bspline`: batches below 64 points are evaluated without a
+  thread team; a single-point call took 1.1e-4 s on 8 threads and now takes
+  6e-7 s.
 - `fortnum_tensor_bspline`: tensor-product B-spline interpolation of odd degree
   on 2D and 3D grids with clamped or periodic axes, several components, and
   analytical gradients and Hessians. `local = J` gives the local
