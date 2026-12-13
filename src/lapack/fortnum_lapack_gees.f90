@@ -29,28 +29,120 @@ module fortnum_lapack_gees
 
 contains
 
-    !> The rotation [c s; -conj(s) c] [f; g] = [r; 0] with real c >= 0.
+    !> The rotation [c s; -conj(s) c] [f; g] = [r; 0] with real c >= 0, with
+    !> the safe scaling of Anderson, ACM TOMS 44, 12 (2017), Algorithm 978,
+    !> which LAPACK 3.10 and later use. Following its arithmetic step for step
+    !> makes the result agree with reference LAPACK to the last bit, which
+    !> drivers comparing eigenvalues from different code paths rely on.
     pure subroutine fortnum_zlartg(f, g, c, s, r)
         complex(dp), intent(in) :: f, g
         real(dp), intent(out) :: c
         complex(dp), intent(out) :: s, r
-        real(dp) :: af, d
+        real(dp), parameter :: safmax = 1/safmin
+        real(dp) :: d, f1, f2, g1, g2, h2, u, v, w, rtmin, rtmax
+        complex(dp) :: fs, gs
+
+        rtmin = sqrt(safmin)
         if (g == czero) then
             c = 1
             s = czero
             r = f
         else if (f == czero) then
             c = 0
-            d = abs(g)
-            s = conjg(g)/d
-            r = d
+            if (real(g, dp) == 0) then
+                r = abs(aimag(g))
+                s = conjg(g)/r
+            else if (aimag(g) == 0) then
+                r = abs(real(g, dp))
+                s = conjg(g)/r
+            else
+                g1 = max(abs(real(g, dp)), abs(aimag(g)))
+                rtmax = sqrt(safmax/2)
+                if (g1 > rtmin .and. g1 < rtmax) then
+                    d = sqrt(abssq(g))
+                    s = conjg(g)/d
+                    r = d
+                else
+                    u = min(safmax, max(safmin, g1))
+                    gs = g/u
+                    d = sqrt(abssq(gs))
+                    s = conjg(gs)/d
+                    r = d*u
+                end if
+            end if
         else
-            af = abs(f)
-            d = hypot(af, abs(g))
-            c = af/d
-            s = (f/af)*(conjg(g)/d)
-            r = (f/af)*d
+            f1 = max(abs(real(f, dp)), abs(aimag(f)))
+            g1 = max(abs(real(g, dp)), abs(aimag(g)))
+            rtmax = sqrt(safmax/4)
+            if (f1 > rtmin .and. f1 < rtmax .and. g1 > rtmin .and. g1 < rtmax) then
+                ! Unscaled: f and g are far from overflow and underflow.
+                f2 = abssq(f)
+                g2 = abssq(g)
+                h2 = f2 + g2
+                if (f2 >= h2*safmin) then
+                    c = sqrt(f2/h2)
+                    r = f/c
+                    rtmax = rtmax*2
+                    if (f2 > rtmin .and. h2 < rtmax) then
+                        s = conjg(g)*(f/sqrt(f2*h2))
+                    else
+                        s = conjg(g)*(r/h2)
+                    end if
+                else
+                    d = sqrt(f2*h2)
+                    c = f2/d
+                    if (c >= safmin) then
+                        r = f/c
+                    else
+                        r = f*(h2/d)
+                    end if
+                    s = conjg(g)*(f/d)
+                end if
+            else
+                ! Scaled by u, and f separately by v when it is much smaller.
+                u = min(safmax, max(safmin, f1, g1))
+                gs = g/u
+                g2 = abssq(gs)
+                if (f1/u < rtmin) then
+                    v = min(safmax, max(safmin, f1))
+                    w = v/u
+                    fs = f/v
+                    f2 = abssq(fs)
+                    h2 = f2*w**2 + g2
+                else
+                    w = 1
+                    fs = f/u
+                    f2 = abssq(fs)
+                    h2 = f2 + g2
+                end if
+                if (f2 >= h2*safmin) then
+                    c = sqrt(f2/h2)
+                    r = fs/c
+                    rtmax = rtmax*2
+                    if (f2 > rtmin .and. h2 < rtmax) then
+                        s = conjg(gs)*(fs/sqrt(f2*h2))
+                    else
+                        s = conjg(gs)*(r/h2)
+                    end if
+                else
+                    d = sqrt(f2*h2)
+                    c = f2/d
+                    if (c >= safmin) then
+                        r = fs/c
+                    else
+                        r = fs*(h2/d)
+                    end if
+                    s = conjg(gs)*(fs/d)
+                end if
+                c = c*w
+                r = r*u
+            end if
         end if
+    contains
+        pure real(dp) function abssq(t)
+            complex(dp), intent(in) :: t
+            abssq = real(t, dp)**2 + aimag(t)**2
+        end function abssq
     end subroutine fortnum_zlartg
 
     ! [x; y] := [c s; -conj(s) c] [x; y], LAPACK's ZROT

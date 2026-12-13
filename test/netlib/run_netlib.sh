@@ -17,6 +17,8 @@ LAPACK_VERSION=3.12.1
 LAPACK_SHA256=2ca6407a001a474d4d4d35f3a61550156050c48016d949f0da0529c0aa052422
 LAPACK_URL=https://github.com/Reference-LAPACK/lapack/archive/refs/tags/v${LAPACK_VERSION}.tar.gz
 
+sha256='shasum -a 256'
+command -v shasum > /dev/null || sha256=sha256sum
 build=$(cd "${1:?usage: run_netlib.sh BUILD_DIR [WORK_DIR]}" && pwd)
 work=${2:-$build/netlib}
 mkdir -p "$work"
@@ -35,7 +37,7 @@ src=$work/lapack-$LAPACK_VERSION
 if [ ! -d "$src" ]; then
     archive=$work/lapack-$LAPACK_VERSION.tar.gz
     curl -sSfL -o "$archive" "$LAPACK_URL"
-    echo "$LAPACK_SHA256  $archive" | shasum -a 256 -c - > /dev/null
+    echo "$LAPACK_SHA256  $archive" | $sha256 -c - > /dev/null
     tar -xzf "$archive" -C "$work"
 fi
 
