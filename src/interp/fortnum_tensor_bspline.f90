@@ -54,6 +54,8 @@ module fortnum_tensor_bspline
     integer, parameter :: SOLVE_CHUNK = 64
     ! Largest degree; the per-point basis tables have this fixed size.
     integer, parameter, public :: TENSOR_BSPLINE_MAX_DEGREE = 15
+    ! smallest batch that eval_points spreads over a thread team
+    integer, parameter :: parallel_points = 64
     integer, parameter :: MAX_DEGREE = TENSOR_BSPLINE_MAX_DEGREE
     ! largest stencil half-width of the quasi-interpolant
     integer, parameter :: MAX_HALF = 8
@@ -708,7 +710,9 @@ contains
         integer :: ip, a, b, len
 
         len = self%ncomp*(self%degree + 1)
-        !$omp parallel private(v, work, ip, a, b)
+        ! a thread team costs more than a few points, so small batches such
+        ! as single-point calls from a tracing loop run serially
+        !$omp parallel private(v, work, ip, a, b) if (size(x, 2) >= parallel_points)
         allocate (v(self%ncomp, 10), work(6*len))
         !$omp do schedule(static)
         do ip = 1, size(x, 2)
