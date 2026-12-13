@@ -276,6 +276,7 @@ target_sources(fortnum PRIVATE
     roots/fortnum_homotopy.f90
     roots/fortnum_multiroot.f90
     roots/fortnum_multiroot_rc.f90
+    roots/fortnum_newton_krylov.f90
     roots/fortnum_roots.f90
     roots/fortnum_roots_complex.f90
     special/fortnum_special.f90

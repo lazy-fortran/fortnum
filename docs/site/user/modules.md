@@ -505,6 +505,13 @@ They differentiate the residual equation at the converged root.
 `fixed_point_jvp` and `fixed_point_vjp`.
 
 `fortnum_multiroot_rc` is a fixed-capacity reverse-communication solver.
+
+`fortnum_newton_krylov` solves large F(u) = 0 matrix-free. The caller extends
+`nonlinear_system_t` with the residual, a linearisation at an iterate, the
+Jacobian action and a preconditioner action. `newton_krylov_solve` runs an
+inexact Newton iteration with right-preconditioned flexible GMRES(m),
+Eisenstat-Walker forcing and a backtracking line search on ‖F‖, and returns
+counters, per-phase timings and a `NEWTON_*` status in `newton_info_t`.
 `fortnum_roots_complex` finds zeros inside a complex rectangle.
 
 `fortnum_homotopy` finds all isolated solutions of square polynomial systems

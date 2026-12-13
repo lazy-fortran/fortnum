@@ -17,8 +17,9 @@ title: Roots
 `fortnum_roots` provides `root_bisect`, `root_newton` and `root_brent` for a
 function of one variable, with implicit derivative products of the root
 (`root_jvp`, `root_vjp`, `root_grad`). `root_brent` needs a bracket [a, b]
-with a sign change. Multidimensional roots are in `fortnum_multiroot`, roots
-of complex polynomials in `fortnum_roots_complex`.
+with a sign change. Multidimensional roots are in `fortnum_multiroot`, large
+matrix-free systems in `fortnum_newton_krylov`, roots of complex polynomials
+in `fortnum_roots_complex`.
 
 ## Polynomial systems
 
