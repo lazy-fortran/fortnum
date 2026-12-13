@@ -5,6 +5,7 @@ program gen_dnestrovskii
                             operator(-), operator(*), operator(/), operator(**)
     use fortsym_diff, only: diff
     use fortsym_kernel, only: kernel_spec_t, emit_kernel
+    use fortnum_codegen_readback, only: verify_emitted
     use fortnum_codegen_provenance, only: generated_path, cost_block_text, &
                                           insert_cost_block, fortsym_revision
     implicit none
@@ -97,5 +98,6 @@ contains
         open (newunit=unit, file=generated_path(name//'.f90'), status='replace')
         write (unit, '(A)') code(:last)
         close (unit)
+        call verify_emitted(code, spec, roots)
     end subroutine
 end program
