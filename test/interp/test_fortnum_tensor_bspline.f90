@@ -5,7 +5,10 @@ program test_fortnum_tensor_bspline
     ! remainders of the spline itself, C^(p-1) continuity across knots and
     ! periodicity; the same for the local quasi-interpolant on uniform grids,
     ! and its locality: a changed datum moves it nowhere beyond the stencil.
-    use, intrinsic :: iso_fortran_env, only: dp => real64, error_unit
+    ! Single-point calls cost at most four times a point of a batch on all
+    ! threads, so that tracing loops can evaluate one point at a time.
+    use, intrinsic :: iso_fortran_env, only: dp => real64, int64, error_unit
+    !$ use omp_lib, only: omp_get_max_threads
     use fortnum_status, only: fortnum_status_t, FORTNUM_OK
     use fortnum_tensor_bspline, only: tensor_bspline_t, tensor_bspline_init, &
         tensor_bspline_eval, tensor_bspline_eval_grad, tensor_bspline_eval_hess
@@ -50,6 +53,7 @@ program test_fortnum_tensor_bspline
     call test_locality(3)
     call test_locality(5)
     call test_invalid_input()
+    call test_single_point_cost()
 
     if (nfail > 0) then
         write (error_unit, "(i0,a)") nfail, " tensor B-spline checks failed"
@@ -668,5 +672,62 @@ contains
         call tensor_bspline_eval(spl, pts, f, status)
         call check("dimension mismatch rejected", status%code /= FORTNUM_OK, 3.0_dp)
     end subroutine test_invalid_input
+
+    ! Gradient of 20000 points one call each against one batched call: the
+    ! single calls may cost at most four times the batch time per point
+    ! times the thread count, best of three repetitions each.
+    subroutine test_single_point_cost()
+        integer, parameter :: m = 20000, n(3) = [20, 12, 16]
+        type(tensor_bspline_t) :: s
+        type(fortnum_status_t) :: status
+        real(dp), allocatable :: x1(:), x2(:), x3(:), y(:, :, :, :), pts(:, :), f(:, :), &
+            df(:, :, :)
+        real(dp) :: f1(3, 1), d1(3, 3, 1), t_single, t_batch, sink
+        integer(int64) :: c0, c1, rate
+        integer :: i, j, k, rep, threads
+
+        threads = 1
+        !$ threads = omp_get_max_threads()
+        x1 = grid(n(1), lo(1), hi(1), .false., 0.0_dp)
+        x2 = grid(n(2), lo(2), hi(2), .false., 0.0_dp)
+        x3 = grid(n(3), lo(3), hi(3), .true., 0.0_dp)
+        allocate (y(3, n(1), n(2), n(3)), pts(3, m), f(3, m), df(3, 3, m))
+        do k = 1, n(3)
+            do j = 1, n(2)
+                do i = 1, n(1)
+                    y(:, i, j, k) = [sin(x1(i))*x2(j), cos(x3(k)), x1(i)*x3(k)]
+                end do
+            end do
+        end do
+        call tensor_bspline_init(s, x1, x2, x3, y, 3, per, [0.0_dp, 0.0_dp, lphi], status)
+        call check_ok('single-point cost: init', status)
+        if (status%code /= FORTNUM_OK) return
+        do i = 1, m
+            pts(:, i) = lo + (hi - lo)*[mod(i*0.618034_dp, 1.0_dp), &
+                mod(i*0.414214_dp, 1.0_dp), mod(i*0.732051_dp, 1.0_dp)]
+        end do
+        t_single = huge(1.0_dp)
+        t_batch = huge(1.0_dp)
+        sink = 0
+        do rep = 1, 3
+            call system_clock(c0, rate)
+            do i = 1, m
+                call tensor_bspline_eval_grad(s, pts(:, i:i), f1, d1, status)
+                sink = sink + d1(1, 1, 1)
+            end do
+            call system_clock(c1)
+            t_single = min(t_single, real(c1 - c0, dp)/rate)
+            call system_clock(c0)
+            call tensor_bspline_eval_grad(s, pts, f, df, status)
+            call system_clock(c1)
+            t_batch = min(t_batch, real(c1 - c0, dp)/rate)
+            sink = sink + df(1, 1, m)
+        end do
+        print '(a,i0,a,2es10.2,a,f8.2)', 'single-point cost (', threads, &
+            ' threads): single, batch per point [s] ', t_single/m, t_batch/m, &
+            ', ratio over threads ', t_single/(t_batch*threads)
+        call check('single-point evaluation cost over batch per point and thread', &
+            t_single <= 4*t_batch*threads .and. sink == sink, t_single/(t_batch*threads))
+    end subroutine test_single_point_cost
 
 end program test_fortnum_tensor_bspline
