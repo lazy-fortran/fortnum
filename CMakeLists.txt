@@ -146,8 +146,8 @@ endif()
 
 # Quad precision (binary128) is optional: NVHPC's nvfortran has no real128 and
 # rejects the kind at compile time. Without it the binary128 interval, rigorous
-# FFT, Fourier-series and Coulomb modules are not built (fortnum_interval_qp,
-# fortnum_cfft_rigorous, fortnum_fseries, fortnum_special_coulomb) and the
+# FFT, Fourier-series, Coulomb and homotopy modules are not built (fortnum_interval_qp,
+# fortnum_cfft_rigorous, fortnum_fseries, fortnum_special_coulomb, fortnum_homotopy) and the
 # tests that use real128 are not registered. Never silent: see the warning below.
 include(CheckFortranSourceCompiles)
 check_fortran_source_compiles("
@@ -162,7 +162,8 @@ if(NOT FORTNUM_HAVE_REAL128)
     message(WARNING
         "Fortran compiler ${CMAKE_Fortran_COMPILER_ID} has no quad precision "
         "(selected_real_kind(33, 4931) is negative): fortnum_interval_qp, "
-        "fortnum_cfft_rigorous, fortnum_fseries and fortnum_special_coulomb are "
+        "fortnum_cfft_rigorous, fortnum_fseries, fortnum_special_coulomb and "
+        "fortnum_homotopy are "
         "NOT built and real128 tests are skipped. Use gfortran or ifx for binary128 support.")
 endif()
 
