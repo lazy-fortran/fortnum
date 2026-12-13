@@ -51,6 +51,8 @@ add_test(
         "-DTEST_BINARY_ROOT=${PROJECT_BINARY_DIR}/gpu-backend-configure"
         "-DTEST_Fortran_COMPILER=${CMAKE_Fortran_COMPILER}"
         "-DTEST_C_COMPILER=${CMAKE_C_COMPILER}"
+        "-DTEST_Fortran_COMPILER_ID=${CMAKE_Fortran_COMPILER_ID}"
+        "-DTEST_Fortran_COMPILER_VERSION=${CMAKE_Fortran_COMPILER_VERSION}"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_gpu_backend_configure.cmake")
 
 add_test(
@@ -679,6 +681,7 @@ fortnum_require_real128(
     test_fortnum_cfft_rigorous:fortnum_cfft_rigorous
     test_fortnum_fseries:fortnum_fseries
     test_fortnum_gauss_lobatto:fortnum_gauss_lobatto
+    test_fortnum_homotopy:fortnum_homotopy
     test_fortnum_parallel_vector:fortnum_parallel_vector
     test_fortnum_special_digamma_complex:fortnum_special_digamma_complex
     test_fortnum_special_faddeeva:fortnum_special_faddeeva

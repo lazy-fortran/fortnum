@@ -9,8 +9,9 @@ module fortnum_blas
     use, intrinsic :: iso_c_binding, only: c_int64_t, c_int32_t, c_double, &
         c_funptr, c_associated, c_f_procpointer
     use fortnum_kinds, only: dp
-    !$ use omp_lib, only: omp_in_parallel, omp_get_max_threads, omp_get_thread_num, &
-    !$     omp_get_num_threads
+    ! Continued !$ lines break flang -E: it puts #line between the continuations.
+    !$ use omp_lib, only: omp_in_parallel, omp_get_max_threads, omp_get_thread_num
+    !$ use omp_lib, only: omp_get_num_threads
     implicit none
     private
 
@@ -1284,9 +1285,10 @@ contains
 
     integer function thread_count(flops) result(count)
         real(dp), intent(in) :: flops
+        real(dp) :: wanted
         count = 1
-        !$ if (.not. omp_in_parallel()) &
-        !$     count = max(1, min(omp_get_max_threads(), int(min(flops/THREAD_FLOPS, 1.0e6_dp))))
+        wanted = min(flops/THREAD_FLOPS, 1.0e6_dp)
+        !$ if (.not. omp_in_parallel()) count = max(1, min(omp_get_max_threads(), int(wanted)))
     end function thread_count
 
     ! True for a transposed operand. Reference BLAS accepts N, T and C in

@@ -55,8 +55,17 @@ check_configure(
     host_openmp_rejected failure "requires explicit.*offload target"
     -DFORTNUM_GPU_BACKEND=OPENMP
     -DFORTNUM_OPENMP_TARGET_FLAGS=)
-check_configure(
-    unvalidated_openmp_compiler_rejected failure
-    "requires NVHPC or LLVM Flang 23+"
-    -DFORTNUM_GPU_BACKEND=OPENMP
-    -DFORTNUM_OPENMP_TARGET_FLAGS=-fopenmp)
+if(TEST_Fortran_COMPILER_ID STREQUAL "NVHPC"
+        OR (TEST_Fortran_COMPILER_ID STREQUAL "LLVMFlang"
+            AND TEST_Fortran_COMPILER_VERSION VERSION_GREATER_EQUAL 23))
+    check_configure(
+        validated_openmp_compiler_accepted success "Build files have been written"
+        -DFORTNUM_GPU_BACKEND=OPENMP
+        -DFORTNUM_OPENMP_TARGET_FLAGS=-fopenmp)
+else()
+    check_configure(
+        unvalidated_openmp_compiler_rejected failure
+        "requires NVHPC or LLVM Flang 23+"
+        -DFORTNUM_GPU_BACKEND=OPENMP
+        -DFORTNUM_OPENMP_TARGET_FLAGS=-fopenmp)
+endif()

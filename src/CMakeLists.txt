@@ -275,7 +275,6 @@ target_sources(fortnum PRIVATE
     quadrature/fortnum_quadrature.f90
     rng/fortnum_rng.f90
     roots/fortnum_fixed_point.f90
-    roots/fortnum_homotopy.f90
     roots/fortnum_multiroot.f90
     roots/fortnum_multiroot_rc.f90
     roots/fortnum_newton_krylov.f90
@@ -317,6 +316,7 @@ target_sources(fortnum PRIVATE
 if(FORTNUM_HAVE_REAL128)
     target_sources(fortnum PRIVATE
         generated/fortnum_coulomb_series_kernel.f90
+        roots/fortnum_homotopy.f90
         special/fortnum_special_coulomb.f90
         verified/fortnum_cfft_rigorous.f90
         verified/fortnum_fseries.f90

@@ -11,7 +11,7 @@ module fortnum_newton_krylov
     !        Equations with Newton's Method, SIAM (2003), ch. 3.
     use, intrinsic :: iso_fortran_env, only: dp => real64, int64
     use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
-    use fortnum_krylov, only: real_fgmres_operator, KRYLOV_OK, &
+    use fortnum_krylov, only: real_fgmres, real_linear_operator_t, KRYLOV_OK, &
                               KRYLOV_MAX_ITERATIONS, KRYLOV_BREAKDOWN, &
                               KRYLOV_STAGNATION
     implicit none
@@ -101,6 +101,17 @@ module fortnum_newton_krylov
         integer, allocatable :: krylov_history(:)
     end type newton_info_t
 
+    !> Jacobian or preconditioner action handed to FGMRES. An object instead of
+    !> an internal procedure, so no trampoline (and no executable stack) is needed.
+    type, extends(real_linear_operator_t) :: newton_action_t
+        class(nonlinear_system_t), pointer :: system => null()
+        type(newton_info_t), pointer :: info => null()
+        logical :: precondition = .false.
+        logical :: failed = .false.
+    contains
+        procedure :: apply => newton_action_apply
+    end type newton_action_t
+
 contains
 
     function wall() result(t)
@@ -150,24 +161,29 @@ contains
     !> iteration limit or a stagnating restart cycle still gives an inexact
     !> Newton step; a breakdown does not.
     subroutine krylov_solve(system, b, x, tol, options, info, iterations, status)
-        class(nonlinear_system_t), intent(inout) :: system
+        class(nonlinear_system_t), intent(inout), target :: system
         real(dp), intent(in) :: b(:), tol
         real(dp), intent(out) :: x(:)
         type(newton_options_t), intent(in) :: options
-        type(newton_info_t), intent(inout) :: info
+        type(newton_info_t), intent(inout), target :: info
         integer, intent(out) :: iterations, status
         real(dp) :: bnorm, resid, t1
         integer :: restart, krylov_info
         logical :: callback_failed
+        type(newton_action_t) :: jacobian_action, preconditioner_action
 
         t1 = wall()
-        callback_failed = .false.
+        jacobian_action%system => system
+        jacobian_action%info => info
+        preconditioner_action = jacobian_action
+        preconditioner_action%precondition = .true.
         x = 0
         bnorm = pnorm(b)
         restart = min(max(1, options%restart), max(1, options%max_krylov))
-        call real_fgmres_operator(jacobian_action, preconditioner_action, b, x, &
-                                  tol/max(bnorm, 1.0_dp), max(1, options%max_krylov), &
-                                  restart, krylov_info, iterations, resid)
+        call real_fgmres(jacobian_action, preconditioner_action, b, x, &
+                         tol/max(bnorm, 1.0_dp), max(1, options%max_krylov), &
+                         restart, krylov_info, iterations, resid)
+        callback_failed = jacobian_action%failed .or. preconditioner_action%failed
         select case (krylov_info)
         case (KRYLOV_OK, KRYLOV_MAX_ITERATIONS, KRYLOV_STAGNATION)
             status = NEWTON_CONVERGED
@@ -178,40 +194,32 @@ contains
         end select
         if (callback_failed) status = NEWTON_CALLBACK_ERROR
         info%time(NEWTON_PHASE_KRYLOV) = info%time(NEWTON_PHASE_KRYLOV) + wall() - t1
-    contains
-        subroutine jacobian_action(input, output)
-            real(dp), intent(in) :: input(:)
-            real(dp), intent(out) :: output(:)
-            real(dp) :: t0
-            integer :: callback_status
-
-            t0 = wall()
-            call system%jacobian(input, output, callback_status)
-            info%time(NEWTON_PHASE_JACOBIAN) = info%time(NEWTON_PHASE_JACOBIAN) + wall() - t0
-            info%jacobians = info%jacobians + 1
-            if (callback_status /= 0) then
-                callback_failed = .true.
-                output = 0
-            end if
-        end subroutine jacobian_action
-
-        subroutine preconditioner_action(input, output)
-            real(dp), intent(in) :: input(:)
-            real(dp), intent(out) :: output(:)
-            real(dp) :: t0
-            integer :: callback_status
-
-            t0 = wall()
-            call system%precondition(input, output, callback_status)
-            info%time(NEWTON_PHASE_PRECONDITION) = &
-                info%time(NEWTON_PHASE_PRECONDITION) + wall() - t0
-            info%preconditioners = info%preconditioners + 1
-            if (callback_status /= 0) then
-                callback_failed = .true.
-                output = 0
-            end if
-        end subroutine preconditioner_action
     end subroutine krylov_solve
+
+    subroutine newton_action_apply(self, input, output)
+        class(newton_action_t), intent(inout) :: self
+        real(dp), intent(in) :: input(:)
+        real(dp), intent(out) :: output(:)
+        real(dp) :: t0
+        integer :: callback_status
+
+        t0 = wall()
+        if (self%precondition) then
+            call self%system%precondition(input, output, callback_status)
+            self%info%time(NEWTON_PHASE_PRECONDITION) = &
+                self%info%time(NEWTON_PHASE_PRECONDITION) + wall() - t0
+            self%info%preconditioners = self%info%preconditioners + 1
+        else
+            call self%system%jacobian(input, output, callback_status)
+            self%info%time(NEWTON_PHASE_JACOBIAN) = &
+                self%info%time(NEWTON_PHASE_JACOBIAN) + wall() - t0
+            self%info%jacobians = self%info%jacobians + 1
+        end if
+        if (callback_status /= 0) then
+            self%failed = .true.
+            output = 0
+        end if
+    end subroutine newton_action_apply
 
     !> Solve F(u) = 0 from the initial guess in `u`. On return `u` holds the
     !> last accepted iterate and info%status one of NEWTON_*.
