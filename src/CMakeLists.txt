@@ -362,7 +362,8 @@ endif()
 
 # fortnum's BLAS and LAPACK under the standard names (dgesv, ...), linked in
 # place of a system BLAS and LAPACK; the only one in WebAssembly builds.
-add_library(fortnum_lapack77 STATIC lapack77/fortnum_lapack77.f90)
+add_library(fortnum_lapack77 STATIC lapack77/fortnum_lapack77.f90
+    lapack77/fortnum_lapack77_checks.f90 lapack77/fortnum_xerbla.f90)
 target_link_libraries(fortnum_lapack77 PUBLIC fortnum)
 # C callers (SuperLU, SuiteSparse) pass no hidden lengths of the character
 # arguments; a sibling call from a wrapper would write the length into the
