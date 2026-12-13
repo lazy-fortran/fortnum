@@ -443,6 +443,12 @@ add_executable(test_fortnum_homotopy roots/test_fortnum_homotopy.f90)
 target_link_libraries(test_fortnum_homotopy PRIVATE fortnum OpenMP::OpenMP_Fortran)
 add_test(NAME fortnum_homotopy COMMAND test_fortnum_homotopy)
 
+# Matrix-free Newton-Krylov on a semilinear boundary value problem with a
+# prescribed root: convergence, quadratic rate and status codes.
+add_executable(test_fortnum_newton_krylov roots/test_fortnum_newton_krylov.f90)
+target_link_libraries(test_fortnum_newton_krylov PRIVATE fortnum)
+add_test(NAME fortnum_newton_krylov COMMAND test_fortnum_newton_krylov)
+
 # --- small dense linalg (host + !$acc routine seq) ---
 add_executable(test_fortnum_linalg linalg/test_fortnum_linalg.f90)
 target_link_libraries(test_fortnum_linalg PRIVATE fortnum)
