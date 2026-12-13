@@ -1,3 +1,43 @@
+module fortnum_integrate_oracle_callbacks
+    ! Module procedures, not internal ones: Flang passes internal procedures through
+    ! stack trampolines, which macOS on arm64 cannot execute.
+    use, intrinsic :: iso_fortran_env, only: dp => real64
+    implicit none
+    integer :: active_case
+    logical :: active_qags
+
+contains
+
+    ! Integrand dispatcher. active_case/active_qags select the integrand to
+    ! match the python generator's case ids; both files reuse case ids 0..n.
+    function dispatch(x, ctx) result(fx)
+        real(dp), intent(in) :: x
+        class(*), intent(in), optional :: ctx
+        real(dp) :: fx
+        if (active_qags) then
+            select case (active_case)
+            case (0);  fx = 1.0_dp/sqrt(x)
+            case (1);  fx = log(x)
+            case (2);  fx = 1.0_dp/(1.0_dp + ((x - 0.5_dp)/1.0e-2_dp)**2)
+            case (3);  fx = 1.0_dp/(1.0_dp + ((x - 0.3_dp)/1.0e-3_dp)**2)
+            case (4);  fx = x**(-0.5_dp)*exp(-x)
+            case default; fx = 0.0_dp
+            end select
+        else
+            select case (active_case)
+            case (0);  fx = 3.0_dp*x**2 + 2.0_dp*x + 1.0_dp
+            case (1);  fx = exp(x)
+            case (2);  fx = cos(x)
+            case (3);  fx = sin(10.0_dp*x) + 2.0_dp
+            case (4);  fx = 1.0_dp/(1.0_dp + x*x)
+            case (5);  fx = exp(-x*x)
+            case default; fx = 0.0_dp
+            end select
+        end if
+    end function dispatch
+
+end module fortnum_integrate_oracle_callbacks
+
 program test_fortnum_integrate_oracle
     ! Verify integrate_qag / integrate_qags against scipy.integrate.quad
     ! (QUADPACK) reference values in test/oracle/data/integrate_qag_smooth.csv
@@ -16,14 +56,13 @@ program test_fortnum_integrate_oracle
     use fortnum_integrate, only: integrate_qag, integrate_qags, &
         integrate_workspace_t, integrate_epstab_t, &
         integrate_result_t
+    use fortnum_integrate_oracle_callbacks, only: dispatch, active_case, active_qags
     implicit none
 
     character(len=4096) :: qag_path, qags_path
     integer :: arglen, argstat, nfail
 
     ! Integrand selectors read by dispatch through host association.
-    integer :: active_case
-    logical :: active_qags
 
     call get_command_argument(1, qag_path, arglen, argstat)
     if (argstat /= 0 .or. arglen == 0) then
@@ -125,33 +164,6 @@ contains
         read (buf, *, iostat=stat) case_id, av, bv, refv
     end subroutine parse_row
 
-    ! Integrand dispatcher. active_case/active_qags select the integrand to
-    ! match the python generator's case ids; both files reuse case ids 0..n.
-    function dispatch(x, ctx) result(fx)
-        real(dp), intent(in) :: x
-        class(*), intent(in), optional :: ctx
-        real(dp) :: fx
-        if (active_qags) then
-            select case (active_case)
-            case (0);  fx = 1.0_dp/sqrt(x)
-            case (1);  fx = log(x)
-            case (2);  fx = 1.0_dp/(1.0_dp + ((x - 0.5_dp)/1.0e-2_dp)**2)
-            case (3);  fx = 1.0_dp/(1.0_dp + ((x - 0.3_dp)/1.0e-3_dp)**2)
-            case (4);  fx = x**(-0.5_dp)*exp(-x)
-            case default; fx = 0.0_dp
-            end select
-        else
-            select case (active_case)
-            case (0);  fx = 3.0_dp*x**2 + 2.0_dp*x + 1.0_dp
-            case (1);  fx = exp(x)
-            case (2);  fx = cos(x)
-            case (3);  fx = sin(10.0_dp*x) + 2.0_dp
-            case (4);  fx = 1.0_dp/(1.0_dp + x*x)
-            case (5);  fx = exp(-x*x)
-            case default; fx = 0.0_dp
-            end select
-        end if
-    end function dispatch
 
 end program test_fortnum_integrate_oracle
 

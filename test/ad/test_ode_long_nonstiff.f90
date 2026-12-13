@@ -1,3 +1,48 @@
+module ode_long_nonstiff_callbacks
+    ! Module procedures, not internal ones: Flang passes internal procedures through
+    ! stack trampolines, which macOS on arm64 cannot execute.
+    use, intrinsic :: iso_fortran_env, only: dp => real64
+    implicit none
+    real(dp), parameter :: nonstiff_matrix(2, 2) = reshape([ -0.3_dp, 0.7_dp, -1.1_dp, 0.2_dp], [2, 2])
+    real(dp) :: system_matrix(2, 2) = nonstiff_matrix
+
+contains
+
+    subroutine primal_rhs(t, y, dydt, ctx)
+        real(dp), intent(in) :: t, y(:)
+        real(dp), intent(out) :: dydt(:)
+        class(*), intent(in), optional :: ctx
+
+        dydt(1) = system_matrix(1, 1)*y(1) + &
+            system_matrix(1, 2)*y(2) + 0.0_dp*t
+        dydt(2) = system_matrix(2, 1)*y(1) + &
+            system_matrix(2, 2)*y(2)
+    end subroutine primal_rhs
+
+    subroutine tangent_rhs(t, y, tangent, derivative, ctx)
+        real(dp), intent(in) :: t, y(:), tangent(:)
+        real(dp), intent(out) :: derivative(:)
+        class(*), intent(in), optional :: ctx
+
+        derivative(1) = system_matrix(1, 1)*tangent(1) + &
+            system_matrix(1, 2)*tangent(2) + 0.0_dp*(t + sum(y))
+        derivative(2) = system_matrix(2, 1)*tangent(1) + &
+            system_matrix(2, 2)*tangent(2)
+    end subroutine tangent_rhs
+
+    subroutine adjoint_rhs(t, y, cotangent, derivative, ctx)
+        real(dp), intent(in) :: t, y(:), cotangent(:)
+        real(dp), intent(out) :: derivative(:)
+        class(*), intent(in), optional :: ctx
+
+        derivative(1) = system_matrix(1, 1)*cotangent(1) + &
+            system_matrix(2, 1)*cotangent(2) + 0.0_dp*(t + sum(y))
+        derivative(2) = system_matrix(1, 2)*cotangent(1) + &
+            system_matrix(2, 2)*cotangent(2)
+    end subroutine adjoint_rhs
+
+end module ode_long_nonstiff_callbacks
+
 program test_ode_long_nonstiff
     use, intrinsic :: iso_fortran_env, only: dp => real64, int64
     use fortnum_ode, only: ode_problem_t, ode_workspace_t, ode_solution_t, &
@@ -6,12 +51,10 @@ program test_ode_long_nonstiff
         ode_integrate_vjp_checkpointed, ode_build_recompute_trace, &
         ode_integrate_vjp_recomputed
     use fortnum_status, only: fortnum_status_t, status_ok
+    use ode_long_nonstiff_callbacks, only: adjoint_rhs, primal_rhs, tangent_rhs, system_matrix
     implicit none
 
-    real(dp), parameter :: nonstiff_matrix(2, 2) = reshape([ &
-        -0.3_dp, 0.7_dp, -1.1_dp, 0.2_dp], [2, 2])
     real(dp), parameter :: stiff_rate = 1000.0_dp
-    real(dp) :: system_matrix(2, 2) = nonstiff_matrix
     real(dp) :: final_time = 20.0_dp
     real(dp) :: fixed_step = 0.05_dp
     logical :: stiff_workload = .false.
@@ -47,38 +90,8 @@ contains
         end if
     end subroutine configure_workload
 
-    subroutine primal_rhs(t, y, dydt, ctx)
-        real(dp), intent(in) :: t, y(:)
-        real(dp), intent(out) :: dydt(:)
-        class(*), intent(in), optional :: ctx
 
-        dydt(1) = system_matrix(1, 1)*y(1) + &
-            system_matrix(1, 2)*y(2) + 0.0_dp*t
-        dydt(2) = system_matrix(2, 1)*y(1) + &
-            system_matrix(2, 2)*y(2)
-    end subroutine primal_rhs
 
-    subroutine tangent_rhs(t, y, tangent, derivative, ctx)
-        real(dp), intent(in) :: t, y(:), tangent(:)
-        real(dp), intent(out) :: derivative(:)
-        class(*), intent(in), optional :: ctx
-
-        derivative(1) = system_matrix(1, 1)*tangent(1) + &
-            system_matrix(1, 2)*tangent(2) + 0.0_dp*(t + sum(y))
-        derivative(2) = system_matrix(2, 1)*tangent(1) + &
-            system_matrix(2, 2)*tangent(2)
-    end subroutine tangent_rhs
-
-    subroutine adjoint_rhs(t, y, cotangent, derivative, ctx)
-        real(dp), intent(in) :: t, y(:), cotangent(:)
-        real(dp), intent(out) :: derivative(:)
-        class(*), intent(in), optional :: ctx
-
-        derivative(1) = system_matrix(1, 1)*cotangent(1) + &
-            system_matrix(2, 1)*cotangent(2) + 0.0_dp*(t + sum(y))
-        derivative(2) = system_matrix(1, 2)*cotangent(1) + &
-            system_matrix(2, 2)*cotangent(2)
-    end subroutine adjoint_rhs
 
     subroutine make_problem(y0, problem)
         real(dp), intent(in) :: y0(2)

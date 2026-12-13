@@ -1,3 +1,23 @@
+module concurrency_ode_callbacks
+    ! Module procedures, not internal ones: Flang passes internal procedures through
+    ! stack trampolines, which macOS on arm64 cannot execute.
+    use, intrinsic :: iso_fortran_env, only: dp => real64
+    implicit none
+
+contains
+
+    ! Decay y' = -y.
+    subroutine rhs_decay(t, y, dydt, ctx)
+        real(dp), intent(in)  :: t
+        real(dp), intent(in)  :: y(:)
+        real(dp), intent(out) :: dydt(:)
+        class(*), intent(in), optional :: ctx
+        associate (unused_t => t); end associate
+        dydt(1) = -y(1)
+    end subroutine rhs_decay
+
+end module concurrency_ode_callbacks
+
 program test_concurrency_ode
     ! M5.1 concurrency: ode (per-thread workspace + solution).
     ! ode_integrate and ode_at carry caller-owned ode_workspace_t and write a
@@ -14,6 +34,7 @@ program test_concurrency_ode
     use fortnum_ode, only: ode_problem_t, ode_workspace_t, ode_solution_t, &
         ode_integrate
     use fortnum_ode_wrapper, only: ode_at
+    use concurrency_ode_callbacks, only: rhs_decay
     implicit none
 
     integer, parameter :: nprob = 256
@@ -43,15 +64,6 @@ program test_concurrency_ode
 
 contains
 
-    ! Decay y' = -y.
-    subroutine rhs_decay(t, y, dydt, ctx)
-        real(dp), intent(in)  :: t
-        real(dp), intent(in)  :: y(:)
-        real(dp), intent(out) :: dydt(:)
-        class(*), intent(in), optional :: ctx
-        associate (unused_t => t); end associate
-            dydt(1) = -y(1)
-        end subroutine rhs_decay
 
         ! ode_integrate/ode_at call problem%rhs without forwarding a ctx, so the
         ! per-problem rate cannot ride through ctx here. Encode it instead as a

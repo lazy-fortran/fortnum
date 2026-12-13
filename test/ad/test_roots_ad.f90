@@ -1,3 +1,145 @@
+module roots_ad_callbacks
+    ! Module procedures, not internal ones: Flang passes internal procedures through
+    ! stack trampolines, which macOS on arm64 cannot execute.
+    use, intrinsic :: iso_fortran_env, only: dp => real64
+    use fortnum_kinds,  only: dp
+    implicit none
+    real(dp) :: p_solve
+    real(dp) :: p_mr(2)
+
+    type :: diagonal_preconditioner_t
+        real(dp) :: inverse_diagonal(2)
+        integer :: calls = 0
+    end type diagonal_preconditioner_t
+    real(dp) :: p_tangent_solve(2)
+
+contains
+
+    subroutine tangent_residual_jvp(x, p, tp, f_x, f_p_tp, context)
+        real(dp), intent(in) :: x, p(:), tp(:)
+        real(dp), intent(out) :: f_x, f_p_tp
+        class(*), intent(inout), optional :: context
+
+        f_x = 3.0_dp*x*x + p(1)
+        f_p_tp = x*tp(1) - tp(2)
+    end subroutine tangent_residual_jvp
+
+    subroutine adjoint_residual_vjp(x, p, u, f_x, f_p_t_u, context)
+        real(dp), intent(in) :: x, p(:), u
+        real(dp), intent(out) :: f_x, f_p_t_u(size(p))
+        class(*), intent(inout), optional :: context
+
+        f_x = 3.0_dp*x*x + p(1)
+        f_p_t_u(1) = x*u
+        f_p_t_u(2) = -u
+    end subroutine adjoint_residual_vjp
+
+    pure function tangent_residual(x) result(f)
+        real(dp), intent(in) :: x
+        real(dp) :: f
+
+        f = x*x*x + p_tangent_solve(1)*x - p_tangent_solve(2)
+    end function tangent_residual
+
+    subroutine diagonal_residual_jvp(x, p, tp, jac_x, f_p_tp, context)
+        real(dp), intent(in) :: x(:), p(:), tp(:)
+        real(dp), intent(out) :: jac_x(size(x), size(x))
+        real(dp), intent(out) :: f_p_tp(size(x))
+        class(*), intent(inout), optional :: context
+
+        if (size(p) /= 2) error stop "diagonal residual expects two parameters"
+        jac_x = 0.0_dp
+        jac_x(1, 1) = x(1)
+        jac_x(2, 2) = x(2)
+        f_p_tp = -tp
+    end subroutine diagonal_residual_jvp
+
+    subroutine vector_residual_jvp(x, p, tp, jac_x, f_p_tp, context)
+        real(dp), intent(in) :: x(:), p(:), tp(:)
+        real(dp), intent(out) :: jac_x(size(x), size(x))
+        real(dp), intent(out) :: f_p_tp(size(x))
+        class(*), intent(inout), optional :: context
+
+        if (size(p) /= 2) error stop "vector residual expects two parameters"
+        jac_x(1, 1) = 2.0_dp*x(1)
+        jac_x(1, 2) = 1.0_dp
+        jac_x(2, 1) = 1.0_dp
+        jac_x(2, 2) = 2.0_dp*x(2)
+        f_p_tp(1) = -tp(1)
+        f_p_tp(2) = -tp(2)
+    end subroutine vector_residual_jvp
+
+    subroutine diagonal_state_jacobian(x, p, jac_x, context)
+        real(dp), intent(in) :: x(:), p(:)
+        real(dp), intent(out) :: jac_x(size(x), size(x))
+        class(*), intent(inout), optional :: context
+
+        if (size(p) /= 2) error stop "diagonal residual expects two parameters"
+        jac_x = 0.0_dp
+        jac_x(1, 1) = x(1)
+        jac_x(2, 2) = x(2)
+    end subroutine diagonal_state_jacobian
+
+    subroutine vector_state_jacobian(x, p, jac_x, context)
+        real(dp), intent(in) :: x(:), p(:)
+        real(dp), intent(out) :: jac_x(size(x), size(x))
+        class(*), intent(inout), optional :: context
+
+        if (size(p) /= 2) error stop "vector residual expects two parameters"
+        jac_x(1, 1) = 2.0_dp*x(1)
+        jac_x(1, 2) = 1.0_dp
+        jac_x(2, 1) = 1.0_dp
+        jac_x(2, 2) = 2.0_dp*x(2)
+    end subroutine vector_state_jacobian
+
+    subroutine diagonal_solve(a, b, x, info, context)
+        real(dp), intent(in) :: a(:, :), b(:)
+        real(dp), intent(out) :: x(:)
+        integer, intent(out) :: info
+        class(*), intent(inout), optional :: context
+        real(dp) :: pa(2, 2), pb(2), determinant
+        integer :: i
+
+        info = 1
+        if (.not. present(context)) return
+        select type (preconditioner => context)
+        type is (diagonal_preconditioner_t)
+            do i = 1, 2
+                pa(i, :) = preconditioner%inverse_diagonal(i)*a(i, :)
+                pb(i) = preconditioner%inverse_diagonal(i)*b(i)
+            end do
+            preconditioner%calls = preconditioner%calls + 1
+        class default
+            return
+        end select
+
+        determinant = pa(1, 1)*pa(2, 2) - pa(1, 2)*pa(2, 1)
+        if (abs(determinant) <= epsilon(1.0_dp)) return
+        x(1) = (pb(1)*pa(2, 2) - pa(1, 2)*pb(2))/determinant
+        x(2) = (pa(1, 1)*pb(2) - pb(1)*pa(2, 1))/determinant
+        info = 0
+    end subroutine diagonal_solve
+
+    ! F(x) and analytic Jacobian for the n-dim system; p_mr via host association.
+    subroutine fdf_mr(x, f, jac, ctx)
+        real(dp), intent(in)  :: x(:)
+        real(dp), intent(out) :: f(:)
+        real(dp), intent(out) :: jac(:, :)
+        class(*), intent(in), optional :: ctx
+        f(1) = x(1)**2 + x(2) - p_mr(1)
+        f(2) = x(1) + x(2)**2 - p_mr(2)
+        jac(1, 1) = 2.0_dp * x(1); jac(1, 2) = 1.0_dp
+        jac(2, 1) = 1.0_dp; jac(2, 2) = 2.0_dp * x(2)
+    end subroutine fdf_mr
+
+    ! f(x) = x^2 - p_solve, accessed via host association from the program.
+    pure real(dp) function f_x2mp(x)
+        real(dp), intent(in) :: x
+        f_x2mp = x*x - p_solve
+    end function f_x2mp
+
+end module roots_ad_callbacks
+
 program test_roots_ad
     ! Derivative tests for fortnum_roots implicit_rule (issue #40).
     !
@@ -22,19 +164,13 @@ program test_roots_ad
     use fortnum_multiroot, only: multiroot_hybrid, multiroot_implicit_jvp, &
         multiroot_implicit_vjp, multiroot_jvp, multiroot_jvp_factored, &
         multiroot_vjp, multiroot_vjp_factored, multiroot_grad
+    use roots_ad_callbacks, only: diagonal_preconditioner_t, adjoint_residual_vjp, diagonal_residual_jvp, diagonal_solve, diagonal_state_jacobian, f_x2mp, fdf_mr, tangent_residual, tangent_residual_jvp, vector_residual_jvp, vector_state_jacobian, p_mr, p_solve, p_tangent_solve
     implicit none
 
-    type :: diagonal_preconditioner_t
-        real(dp) :: inverse_diagonal(2)
-        integer :: calls = 0
-    end type diagonal_preconditioner_t
 
     ! p_solve is shared between solve_x2mp and f_x2mp via host association.
-    real(dp) :: p_solve
     ! p_mr is shared between solve_mr and fdf_mr via host association.
-    real(dp) :: p_mr(2)
     ! p_tangent_solve is used only by the independent complete-solve oracle.
-    real(dp) :: p_tangent_solve(2)
 
     integer :: nfail
     nfail = 0
@@ -292,14 +428,6 @@ contains
         end if
     end subroutine test_implicit_tangent_boundary
 
-    subroutine tangent_residual_jvp(x, p, tp, f_x, f_p_tp, context)
-        real(dp), intent(in) :: x, p(:), tp(:)
-        real(dp), intent(out) :: f_x, f_p_tp
-        class(*), intent(inout), optional :: context
-
-        f_x = 3.0_dp*x*x + p(1)
-        f_p_tp = x*tp(1) - tp(2)
-    end subroutine tangent_residual_jvp
 
     ! Scalar-objective gradient from the adjoint boundary vs complete re-solves.
     subroutine test_implicit_adjoint_boundary(nfail)
@@ -340,15 +468,6 @@ contains
         end if
     end subroutine test_implicit_adjoint_boundary
 
-    subroutine adjoint_residual_vjp(x, p, u, f_x, f_p_t_u, context)
-        real(dp), intent(in) :: x, p(:), u
-        real(dp), intent(out) :: f_x, f_p_t_u(size(p))
-        class(*), intent(inout), optional :: context
-
-        f_x = 3.0_dp*x*x + p(1)
-        f_p_t_u(1) = x*u
-        f_p_t_u(2) = -u
-    end subroutine adjoint_residual_vjp
 
     subroutine solve_tangent_root(p, x)
         real(dp), intent(in) :: p(2)
@@ -361,12 +480,6 @@ contains
         if (.not. status_ok(st)) error stop "tangent root solve failed"
     end subroutine solve_tangent_root
 
-    pure function tangent_residual(x) result(f)
-        real(dp), intent(in) :: x
-        real(dp) :: f
-
-        f = x*x*x + p_tangent_solve(1)*x - p_tangent_solve(2)
-    end function tangent_residual
 
     ! n-dim test system F(x, p) = 0 with p in R^2:
     !   F1 = x1^2 + x2 - p1
@@ -547,33 +660,7 @@ contains
         end if
     end subroutine test_multiroot_implicit_jvp_reliability
 
-    subroutine diagonal_residual_jvp(x, p, tp, jac_x, f_p_tp, context)
-        real(dp), intent(in) :: x(:), p(:), tp(:)
-        real(dp), intent(out) :: jac_x(size(x), size(x))
-        real(dp), intent(out) :: f_p_tp(size(x))
-        class(*), intent(inout), optional :: context
 
-        if (size(p) /= 2) error stop "diagonal residual expects two parameters"
-        jac_x = 0.0_dp
-        jac_x(1, 1) = x(1)
-        jac_x(2, 2) = x(2)
-        f_p_tp = -tp
-    end subroutine diagonal_residual_jvp
-
-    subroutine vector_residual_jvp(x, p, tp, jac_x, f_p_tp, context)
-        real(dp), intent(in) :: x(:), p(:), tp(:)
-        real(dp), intent(out) :: jac_x(size(x), size(x))
-        real(dp), intent(out) :: f_p_tp(size(x))
-        class(*), intent(inout), optional :: context
-
-        if (size(p) /= 2) error stop "vector residual expects two parameters"
-        jac_x(1, 1) = 2.0_dp*x(1)
-        jac_x(1, 2) = 1.0_dp
-        jac_x(2, 1) = 1.0_dp
-        jac_x(2, 2) = 2.0_dp*x(2)
-        f_p_tp(1) = -tp(1)
-        f_p_tp(2) = -tp(2)
-    end subroutine vector_residual_jvp
 
     subroutine test_multiroot_implicit_adjoint_boundary(nfail)
         integer, intent(inout) :: nfail
@@ -647,16 +734,6 @@ contains
         end if
     end subroutine test_multiroot_implicit_vjp_reliability
 
-    subroutine diagonal_state_jacobian(x, p, jac_x, context)
-        real(dp), intent(in) :: x(:), p(:)
-        real(dp), intent(out) :: jac_x(size(x), size(x))
-        class(*), intent(inout), optional :: context
-
-        if (size(p) /= 2) error stop "diagonal residual expects two parameters"
-        jac_x = 0.0_dp
-        jac_x(1, 1) = x(1)
-        jac_x(2, 2) = x(2)
-    end subroutine diagonal_state_jacobian
 
     subroutine diagonal_parameter_vjp(x, p, u, f_p_t_u, context)
         real(dp), intent(in) :: x(:), p(:), u(:)
@@ -712,17 +789,6 @@ contains
         write (*, '(a,es24.16)') "factored VJP oracle maxabs=", oracle_error
     end subroutine test_multiroot_factored_vjp_vs_fd
 
-    subroutine vector_state_jacobian(x, p, jac_x, context)
-        real(dp), intent(in) :: x(:), p(:)
-        real(dp), intent(out) :: jac_x(size(x), size(x))
-        class(*), intent(inout), optional :: context
-
-        if (size(p) /= 2) error stop "vector residual expects two parameters"
-        jac_x(1, 1) = 2.0_dp*x(1)
-        jac_x(1, 2) = 1.0_dp
-        jac_x(2, 1) = 1.0_dp
-        jac_x(2, 2) = 2.0_dp*x(2)
-    end subroutine vector_state_jacobian
 
     subroutine vector_parameter_vjp(x, p, u, f_p_t_u, context)
         real(dp), intent(in) :: x(:), p(:), u(:)
@@ -835,33 +901,6 @@ contains
         end if
     end subroutine test_multiroot_condition_diagnostic
 
-    subroutine diagonal_solve(a, b, x, info, context)
-        real(dp), intent(in) :: a(:, :), b(:)
-        real(dp), intent(out) :: x(:)
-        integer, intent(out) :: info
-        class(*), intent(inout), optional :: context
-        real(dp) :: pa(2, 2), pb(2), determinant
-        integer :: i
-
-        info = 1
-        if (.not. present(context)) return
-        select type (preconditioner => context)
-        type is (diagonal_preconditioner_t)
-            do i = 1, 2
-                pa(i, :) = preconditioner%inverse_diagonal(i)*a(i, :)
-                pb(i) = preconditioner%inverse_diagonal(i)*b(i)
-            end do
-            preconditioner%calls = preconditioner%calls + 1
-        class default
-            return
-        end select
-
-        determinant = pa(1, 1)*pa(2, 2) - pa(1, 2)*pa(2, 1)
-        if (abs(determinant) <= epsilon(1.0_dp)) return
-        x(1) = (pb(1)*pa(2, 2) - pa(1, 2)*pb(2))/determinant
-        x(2) = (pa(1, 1)*pb(2) - pb(1)*pa(2, 1))/determinant
-        info = 0
-    end subroutine diagonal_solve
 
     ! Test 9: adjoint identity u.(M tp) = tp.(M^T u) for multiroot_jvp/vjp.
     subroutine test_multiroot_dot_product_id(nfail)
@@ -935,17 +974,6 @@ contains
             xtol=1.0e-14_dp, ftol=1.0e-14_dp)
     end subroutine solve_mr
 
-    ! F(x) and analytic Jacobian for the n-dim system; p_mr via host association.
-    subroutine fdf_mr(x, f, jac, ctx)
-        real(dp), intent(in)  :: x(:)
-        real(dp), intent(out) :: f(:)
-        real(dp), intent(out) :: jac(:, :)
-        class(*), intent(in), optional :: ctx
-        f(1) = x(1)**2 + x(2) - p_mr(1)
-        f(2) = x(1) + x(2)**2 - p_mr(2)
-        jac(1, 1) = 2.0_dp * x(1); jac(1, 2) = 1.0_dp
-        jac(2, 1) = 1.0_dp; jac(2, 2) = 2.0_dp * x(2)
-    end subroutine fdf_mr
 
     ! Internal: solve x^2 = p_solve on [0, p_solve+1] via root_brent.
     ! p_solve is set by the caller via host association before calling this.
@@ -958,10 +986,5 @@ contains
             ftol=1.0e-14_dp)
     end subroutine solve_x2mp
 
-    ! f(x) = x^2 - p_solve, accessed via host association from the program.
-    pure real(dp) function f_x2mp(x)
-        real(dp), intent(in) :: x
-        f_x2mp = x*x - p_solve
-    end function f_x2mp
 
 end program test_roots_ad
