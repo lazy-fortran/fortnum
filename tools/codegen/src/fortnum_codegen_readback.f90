@@ -78,19 +78,40 @@ contains
     !> The readback result as a manifest block beside the cost block: one
     !> entry per checked symbol, "exact" or "probe". A symbol that was not
     !> checked has no entry.
-    function checks_block_text(symbols, results) result(text)
+    function checks_block_text(symbols, results, rounded) result(text)
+        type(str_t), intent(in) :: symbols(:), results(:)
+        logical, intent(in), optional :: rounded
+        character(:), allocatable :: text
+        type(str_t) :: certified(size(symbols))
+        logical :: with_rounding
+        integer :: k
+
+        with_rounding = .false.
+        if (present(rounded)) with_rounding = rounded
+        text = '! checks: {'//achar(10)//'!   "readback": {'//achar(10)// &
+            entries(symbols, results)//'!   }'
+        if (with_rounding) then
+            do k = 1, size(symbols)
+                certified(k) = str("certified")
+            end do
+            text = text//','//achar(10)//'!   "correct_rounding": {'//achar(10)// &
+                entries(symbols, certified)//'!   }'
+        end if
+        text = text//achar(10)//'! }'//achar(10)
+    end function checks_block_text
+
+    function entries(symbols, results) result(text)
         type(str_t), intent(in) :: symbols(:), results(:)
         character(:), allocatable :: text
         integer :: k
 
-        text = '! checks: {'//achar(10)//'!   "readback": {'//achar(10)
+        text = ""
         do k = 1, size(symbols)
             text = text//'!     "'//chars(symbols(k))//'": "'//chars(results(k))//'"'
             if (k < size(symbols)) text = text//","
             text = text//achar(10)
         end do
-        text = text//'!   }'//achar(10)//'! }'//achar(10)
-    end function checks_block_text
+    end function entries
 
     !> After the cost block, or after the "Regenerate with:" line where there
     !> is none, so that the manifest stays one comment block.
@@ -116,9 +137,11 @@ contains
     end function insert_checks_block
 
     !> Record exact readback of `symbols` in the manifest of the file at `path`.
-    subroutine record_checks(path, symbols)
+    !> `rounded` adds the correct-rounding certificate of every constant.
+    subroutine record_checks(path, symbols, rounded)
         character(*), intent(in) :: path
         type(str_t), intent(in) :: symbols(:)
+        logical, intent(in), optional :: rounded
         character(:), allocatable :: code
         type(str_t), allocatable :: results(:)
         integer :: unit, bytes, k
@@ -133,7 +156,7 @@ contains
         do k = 1, size(symbols)
             results(k) = str("exact")
         end do
-        code = insert_checks_block(code, checks_block_text(symbols, results))
+        code = insert_checks_block(code, checks_block_text(symbols, results, rounded))
         open (newunit=unit, file=path, status="replace", action="write", access="stream", &
             form="unformatted")
         write (unit) code

@@ -19,6 +19,7 @@ program gen_dop853_tableau
     use fortsym_string, only: str, str_t, chars
     use fortsym_expr, only: expr_t, real_expr
     use fortsym_kernel_emit, only: emit_table
+    use fortnum_codegen_rounding, only: certify_rounding, nearest_double
     use fortnum_codegen_readback, only: verify_emitted_table, record_checks
     use fortnum_codegen_provenance, only: codegen_log, generated_path, cost_block_text, insert_cost_block
     implicit none
@@ -129,7 +130,7 @@ program gen_dop853_tableau
     call verify_emitted_table(path, "dop853_e5", doubles(e5))
     call verify_emitted_table(path, "dop853_e3", doubles(e3))
     call record_checks(path, [str("dop853_c"), str("dop853_b"), str("dop853_a"), &
-        str("dop853_e5"), str("dop853_e3")])
+        str("dop853_e5"), str("dop853_e3")], rounded=.true.)
     call codegen_log("wrote "//path)
 
 contains
@@ -171,6 +172,7 @@ contains
         do k = 1, size(values)
             rounded(k) = real_expr(double(values(k)))
             comments(k) = quad_text(values(k))
+            call certify_rounding(quad_text(values(k)), double(values(k)), name)
         end do
         call write_table(unit, emit_table(name, rounded, "real(dp)", comments, ok, message))
     end subroutine emit_vector
@@ -188,6 +190,7 @@ contains
             do r = 1, size(values, 1)
                 rounded(r, c) = real_expr(double(values(r, c)))
                 comments(r, c) = quad_text(values(r, c))
+                call certify_rounding(quad_text(values(r, c)), double(values(r, c)), name)
             end do
         end do
         call write_table(unit, emit_table(name, rounded, "real(dp)", comments, ok, message))
@@ -201,24 +204,23 @@ contains
         write (unit, "(a)") chars(table)
     end subroutine write_table
 
+    !> The correctly rounded double of an element of Q(sqrt 6). quad_to_real
+    !> evaluates a + b*sqrt(6) in binary64 and can miss by more than half an
+    !> ulp, as it does for c2.
     function double(value) result(rounded)
         type(quadratic_t), intent(in) :: value
         real(dp) :: rounded
-        logical :: s
 
-        rounded = quad_to_real(value, s)
-        if (.not. s) error stop "DOP853: coefficient is not representable"
+        rounded = nearest_double(quad_text(value))
     end function double
 
     function doubles(values) result(rounded)
         type(quadratic_t), intent(in) :: values(:)
         real(dp) :: rounded(size(values))
-        logical :: s
         integer :: k
 
         do k = 1, size(values)
-            rounded(k) = quad_to_real(values(k), s)
-            if (.not. s) error stop "DOP853: coefficient is not representable"
+            rounded(k) = double(values(k))
         end do
     end function doubles
 

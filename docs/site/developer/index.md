@@ -47,7 +47,10 @@ Fortran parser and stops unless every emitted expression equals the one it
 was rendered from and every table constant is the intended double. The
 header manifest of each source records the result under `checks.readback`:
 `exact` when the expression reads back node for node, `probe` when it agrees
-in value at 64 fixed points.
+in value at 64 fixed points. Every constant of the DOP853 and RK54 tables is
+certified to be the binary64 value nearest to its exact value, within half an
+ulp of an 80-digit MPFR evaluation, and recorded under
+`checks.correct_rounding`.
 `tools/codegen/check_generated.sh` regenerates them and compares byte for
 byte, and `tools/codegen/check_readback_mutation.sh` shows that every
 generator rejects an altered expression or a constant one ulp off. [fortgen](https://github.com/lazy-fortran/fortgen)
