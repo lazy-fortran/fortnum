@@ -365,6 +365,15 @@ endif()
 
 # fortnum's BLAS and LAPACK under the standard names (dgesv, ...), linked in
 # place of a system BLAS and LAPACK; the only one in WebAssembly builds.
+# The generated BLAS tiles are top-level __asm__. GCC's link-time optimisation
+# does not see symbols defined there, so an LTO build of a consumer (SIMPLE's
+# GNU Fast) left every kernel undefined at link time.
+if(CMAKE_C_COMPILER_ID STREQUAL "GNU")
+    file(GLOB FORTNUM_ASM_KERNELS ${CMAKE_CURRENT_SOURCE_DIR}/generated/*.c)
+    set_source_files_properties(${FORTNUM_ASM_KERNELS} PROPERTIES
+        COMPILE_OPTIONS "-fno-lto")
+endif()
+
 add_library(fortnum_lapack77 STATIC lapack77/fortnum_lapack77.f90
     lapack77/fortnum_lapack77_checks.f90 lapack77/fortnum_xerbla.f90)
 target_link_libraries(fortnum_lapack77 PUBLIC fortnum)
