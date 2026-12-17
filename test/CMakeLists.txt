@@ -297,6 +297,10 @@ add_executable(test_fortnum_ode_cash_karp ode/test_fortnum_ode_cash_karp.f90)
 target_link_libraries(test_fortnum_ode_cash_karp PRIVATE fortnum)
 add_test(NAME fortnum_ode_cash_karp COMMAND test_fortnum_ode_cash_karp)
 
+add_executable(test_fortnum_ode_context_writes ode/test_fortnum_ode_context_writes.f90)
+target_link_libraries(test_fortnum_ode_context_writes PRIVATE fortnum)
+add_test(NAME fortnum_ode_context_writes COMMAND test_fortnum_ode_context_writes)
+
 add_executable(test_fortnum_ode_rk54_device ode/test_fortnum_ode_rk54_device.f90)
 target_link_libraries(test_fortnum_ode_rk54_device PRIVATE fortnum)
 add_test(NAME fortnum_ode_rk54_device COMMAND test_fortnum_ode_rk54_device)

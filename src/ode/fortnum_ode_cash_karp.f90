@@ -68,7 +68,7 @@ contains
         real(dp), intent(out)   :: y5(:)
         real(dp), intent(out)   :: yerr(:)
         integer,  intent(inout) :: nfev
-        class(*), intent(in), optional :: ctx
+        class(*), optional :: ctx
 
         if (.not. have_k1) then
             call rhs(t, y, k1, ctx)

@@ -165,7 +165,7 @@ contains
         type(fortnum_status_t), intent(out):: status
         real(dp), intent(in), optional     :: xtol, ftol
         integer,  intent(in), optional     :: max_iter
-        class(*), intent(in), optional     :: ctx
+        class(*), optional     :: ctx
         real(dp), intent(out), optional    :: jacobian(n, n)
 
         real(dp) :: f(n), jac(n, n), dx(n)
@@ -247,7 +247,7 @@ contains
         type(fortnum_status_t), intent(out):: status
         real(dp), intent(in), optional     :: xtol, ftol
         integer,  intent(in), optional     :: max_iter
-        class(*), intent(in), optional     :: ctx
+        class(*), optional     :: ctx
         type(multiroot_hybrids_warm_t), intent(inout), optional :: warm
         real(dp), intent(in), optional     :: step_tol(n)
 
@@ -785,7 +785,7 @@ contains
         integer,  intent(in)                :: n
         real(dp), intent(inout)             :: x(n), f(n), jac(n, n)
         real(dp), intent(in)                :: dx(n)
-        class(*), intent(in), optional      :: ctx
+        class(*), optional      :: ctx
 
         real(dp) :: xtrial(n), ftrial(n), jtrial(n, n)
         real(dp) :: g0, gtrial, lambda
@@ -973,7 +973,7 @@ contains
         integer,  intent(in)           :: n
         real(dp), intent(in)           :: x(n), f(n)
         real(dp), intent(out)          :: jac(n, n)
-        class(*), intent(in), optional :: ctx
+        class(*), optional :: ctx
 
         real(dp) :: xp(n), fp(n), h, root_eps
         integer  :: j
@@ -1075,7 +1075,7 @@ contains
         real(dp),               intent(in)  :: x, h
         real(dp),               intent(out) :: result, abserr
         type(fortnum_status_t), intent(out) :: status
-        class(*), intent(in), optional      :: ctx
+        class(*), optional      :: ctx
 
         real(dp) :: deriv, round, trunc, total
         real(dp) :: h_bal, deriv_bal, round_bal, trunc_bal, total_bal
@@ -1127,7 +1127,7 @@ contains
         procedure(deriv_fn_t)          :: f
         real(dp), intent(in)           :: x, h
         real(dp), intent(out)          :: deriv, err_round, err_trunc
-        class(*), intent(in), optional :: ctx
+        class(*), optional :: ctx
 
         real(dp) :: f_lo, f_hi, f_lo_half, f_hi_half
         real(dp) :: diff_wide, diff_rich, eps, noise_wide, noise_rich

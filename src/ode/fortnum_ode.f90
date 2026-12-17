@@ -307,7 +307,7 @@ contains
         real(dp), allocatable, intent(out) :: base_cotangent(:,:)
         real(dp), allocatable, intent(out) :: parameter_cotangent(:,:)
         type(fortnum_status_t), intent(out) :: status
-        class(*), intent(in), optional :: ctx
+        class(*), optional :: ctx
 
         integer :: n, nobjective, i, objective, info
         integer, allocatable :: pivots(:)
@@ -380,7 +380,7 @@ contains
     !> Records the accepted-step mesh into solution. Event detection lands in
     !> this primal ignores problem%event.
     subroutine ode_integrate(problem, workspace, solution, status, ctx)
-        class(*), intent(in), optional :: ctx
+        class(*), optional :: ctx
         type(ode_problem_t),    intent(in)    :: problem
         type(ode_workspace_t),  intent(inout) :: workspace
         type(ode_solution_t),   intent(inout) :: solution
@@ -512,7 +512,7 @@ contains
     !> Flat call: build a problem, integrate, hand back the trace. Events are
     !> not exposed.
     subroutine ode_solve(rhs, t0, t1, y0, t_out, y_out, status, rtol, atol, ctx)
-        class(*), intent(in), optional :: ctx
+        class(*), optional :: ctx
         procedure(ode_rhs_t)               :: rhs
         real(dp),               intent(in) :: t0, t1
         real(dp),               intent(in) :: y0(:)
@@ -572,7 +572,7 @@ contains
     !> ode_integrate first to fill solution. Active: y0 (via s0), parameters (via
     !> var_rhs). Inactive: tolerances, step controls, status.
     subroutine ode_integrate_jvp(problem, var_rhs, s0, solution, s1, status, ctx)
-        class(*), intent(in), optional :: ctx
+        class(*), optional :: ctx
         type(ode_problem_t),    intent(in)  :: problem
         procedure(ode_var_rhs_t)            :: var_rhs
         real(dp),               intent(in)  :: s0(:)
@@ -622,7 +622,7 @@ contains
     !> RHS direction; the primal stages are recomputed once, not per column.
     subroutine ode_integrate_jvp_multi(problem, var_rhs, s0, solution, s1, &
             status, ctx)
-        class(*), intent(in), optional :: ctx
+        class(*), optional :: ctx
         type(ode_problem_t),     intent(in)  :: problem
         procedure(ode_var_rhs_multi_t)       :: var_rhs
         real(dp),                intent(in)  :: s0(:, :)
@@ -673,7 +673,7 @@ contains
     !> NOT accumulated here: this returns the y0-adjoint only. The parameter
     !> adjoint is the documented next step (see header / report).
     subroutine ode_integrate_vjp(problem, var_rhs_adj, u, solution, jtu, status, ctx)
-        class(*), intent(in), optional :: ctx
+        class(*), optional :: ctx
         type(ode_problem_t),    intent(in)  :: problem
         procedure(ode_var_rhs_t)            :: var_rhs_adj
         real(dp),               intent(in)  :: u(:)
@@ -722,7 +722,7 @@ contains
     !> accumulates df/dp^T times each stage cotangent directly into parameter_vjp.
     subroutine ode_integrate_parameter_vjp(problem, var_rhs_adj, param_vjp, u, &
             parameter_count, solution, jtu, parameter_vjp, status, ctx)
-        class(*), intent(in), optional :: ctx
+        class(*), optional :: ctx
         type(ode_problem_t),    intent(in)  :: problem
         procedure(ode_var_rhs_t)            :: var_rhs_adj
         procedure(ode_param_vjp_t)          :: param_vjp
@@ -830,7 +830,7 @@ contains
 
     subroutine ode_integrate_vjp_checkpointed(problem, var_rhs_adj, u, &
             checkpoints, jtu, status, ctx)
-        class(*), intent(in), optional :: ctx
+        class(*), optional :: ctx
         type(ode_problem_t), intent(in) :: problem
         procedure(ode_var_rhs_t) :: var_rhs_adj
         real(dp), intent(in) :: u(:)
@@ -929,7 +929,7 @@ contains
 
     subroutine ode_integrate_vjp_recomputed(problem, var_rhs_adj, u, trace, &
             jtu, status, ctx)
-        class(*), intent(in), optional :: ctx
+        class(*), optional :: ctx
         type(ode_problem_t), intent(in) :: problem
         procedure(ode_var_rhs_t) :: var_rhs_adj
         real(dp), intent(in) :: u(:)
@@ -987,7 +987,7 @@ contains
     !> the frozen trace (signed). On return s holds the propagated sensitivity;
     !> y is advanced too but discarded by the caller (the trace already has it).
     subroutine augmented_step(rhs, var_rhs, t, y, s, h, neq, ctx)
-        class(*), intent(in), optional :: ctx
+        class(*), optional :: ctx
         procedure(ode_rhs_t)     :: rhs
         procedure(ode_var_rhs_t) :: var_rhs
         real(dp), intent(in)     :: t
@@ -1030,7 +1030,7 @@ contains
 
     !> Evaluate primal and tangent stage derivatives at (t, y, s).
     subroutine ck_stage(rhs, var_rhs, t, y, s, ydot, sdot, ctx)
-        class(*), intent(in), optional :: ctx
+        class(*), optional :: ctx
         procedure(ode_rhs_t)     :: rhs
         procedure(ode_var_rhs_t) :: var_rhs
         real(dp), intent(in)  :: t, y(:), s(:)
@@ -1041,7 +1041,7 @@ contains
 
     !> augmented_step with a block of tangent columns.
     subroutine augmented_step_multi(rhs, var_rhs, t, y, s, h, neq, m, ctx)
-        class(*), intent(in), optional :: ctx
+        class(*), optional :: ctx
         procedure(ode_rhs_t)           :: rhs
         procedure(ode_var_rhs_multi_t) :: var_rhs
         real(dp), intent(in)     :: t
@@ -1096,7 +1096,7 @@ contains
     !> var_rhs_adj(t_i, y_i, .)^T applied to the accumulated stage adjoint.
     subroutine augmented_step_adj(rhs, var_rhs_adj, t, y, lam, h, neq, &
             param_vjp, parameter_gradient, ctx)
-        class(*), intent(in), optional :: ctx
+        class(*), optional :: ctx
         procedure(ode_rhs_t)     :: rhs
         procedure(ode_var_rhs_t) :: var_rhs_adj
         real(dp), intent(in)     :: t
@@ -1260,7 +1260,7 @@ contains
     !> Starting step from the scaled RHS magnitude at t0 (Hairer I, II.4),
     !> falling back to a fraction of the span. Returns a positive magnitude.
     real(dp) function initial_step(problem, workspace, hmax, ctx) result(h)
-        class(*), intent(in), optional :: ctx
+        class(*), optional :: ctx
         type(ode_problem_t),   intent(in)    :: problem
         type(ode_workspace_t), intent(inout) :: workspace
         real(dp),              intent(in)    :: hmax
