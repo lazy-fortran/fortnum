@@ -20,7 +20,8 @@ ENTRY = re.compile(r"! (-?\d+(?:/\d+)?) \+ (-?\d+(?:/\d+)?)\*sqrt\(6\)")
 
 def block(text, name, count):
     start = text.index(f":: {name}(")
-    end = text.index("]", start)
+    # The last entry's exact value is the comment after the closing bracket.
+    end = text.index("\n", text.index("]", start))
     entries = ENTRY.findall(text[start:end])
     if len(entries) != count:
         raise SystemExit(f"{name}: expected {count} exact entries, got {len(entries)}")
@@ -79,9 +80,10 @@ def main():
         for i, entry in enumerate(values, start=1):
             out.append(f"  constant {name}{i} : real = {element(entry)}")
         out.append("")
+    # dop853_a is a reshape of its entries, so they run in column-major order.
     for i in range(1, STAGES + 1):
         for j in range(1, STAGES + 1):
-            value = element(a[(i - 1) * STAGES + j - 1])
+            value = element(a[(j - 1) * STAGES + i - 1])
             out.append(f"  constant a{i}_{j} : real = {value}")
     out.append("")
 
