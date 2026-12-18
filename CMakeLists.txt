@@ -172,7 +172,7 @@ include(FetchContent)
 if(NOT TARGET fortgen_runtime)
     FetchContent_Declare(fortgen_runtime
         GIT_REPOSITORY https://github.com/lazy-fortran/fortgen.git
-        GIT_TAG cb0db04146448b2e89871f133211f7900a716122
+        GIT_TAG c0df14adc48a320fbb72deed90389021bd89db54
         SOURCE_SUBDIR runtime)
     FetchContent_MakeAvailable(fortgen_runtime)
 endif()
