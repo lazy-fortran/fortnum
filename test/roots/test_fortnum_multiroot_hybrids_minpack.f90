@@ -1,3 +1,118 @@
+module fortnum_multiroot_hybrids_minpack_callbacks
+    ! Module procedures, not internal ones: Flang passes internal procedures through
+    ! stack trampolines, which macOS on arm64 cannot execute.
+    use, intrinsic :: iso_fortran_env, only: dp => real64
+    implicit none
+    integer, parameter :: NO_ROOT = 6
+    integer, parameter :: DISCRETE_BVP = 5
+    integer, parameter :: BROYDEN_TRIDIAGONAL = 4
+    integer, parameter :: HELICAL_VALLEY = 3
+    integer, parameter :: POWELL_SINGULAR = 2
+    integer, parameter :: ROSENBROCK = 1
+    integer :: nfev
+
+contains
+
+    subroutine system_fn(x, f, ctx)
+        real(dp), intent(in) :: x(:)
+        real(dp), intent(out) :: f(:)
+        class(*), intent(in), optional :: ctx
+        real(dp) :: jac(size(x), size(x))
+        nfev = nfev + 1
+        call evaluate(problem_of(ctx), x, f, jac)
+    end subroutine system_fn
+
+    integer function problem_of(ctx)
+        class(*), intent(in), optional :: ctx
+        problem_of = 0
+        if (.not. present(ctx)) return
+        select type (ctx)
+        type is (integer)
+            problem_of = ctx
+        end select
+    end function problem_of
+
+    pure subroutine evaluate(problem, x, f, jac)
+        integer, intent(in) :: problem
+        real(dp), intent(in) :: x(:)
+        real(dp), intent(out) :: f(:), jac(:, :)
+        real(dp), parameter :: pi = acos(-1.0_dp)
+        real(dp) :: theta, r, h
+        integer :: i, n
+
+        jac = 0.0_dp
+        n = size(x)
+        select case (problem)
+        case (ROSENBROCK)
+            f(1) = 10.0_dp*(x(2) - x(1)**2)
+            f(2) = 1.0_dp - x(1)
+            jac(1, :) = [-20.0_dp*x(1), 10.0_dp]
+            jac(2, :) = [-1.0_dp, 0.0_dp]
+        case (POWELL_SINGULAR)
+            f(1) = x(1) + 10.0_dp*x(2)
+            f(2) = sqrt(5.0_dp)*(x(3) - x(4))
+            f(3) = (x(2) - 2.0_dp*x(3))**2
+            f(4) = sqrt(10.0_dp)*(x(1) - x(4))**2
+            jac(1, 1:2) = [1.0_dp, 10.0_dp]
+            jac(2, 3:4) = [sqrt(5.0_dp), -sqrt(5.0_dp)]
+            jac(3, 2:3) = [2.0_dp, -4.0_dp]*(x(2) - 2.0_dp*x(3))
+            jac(4, [1, 4]) = [2.0_dp, -2.0_dp]*sqrt(10.0_dp)*(x(1) - x(4))
+        case (HELICAL_VALLEY)
+            ! MINPACK branch: continuous across x2 = 0 for x1 < 0.
+            if (x(1) > 0.0_dp) then
+                theta = atan(x(2)/x(1))/(2.0_dp*pi)
+            else if (x(1) < 0.0_dp) then
+                theta = atan(x(2)/x(1))/(2.0_dp*pi) + 0.5_dp
+            else
+                theta = sign(0.25_dp, x(2))
+            end if
+            r = hypot(x(1), x(2))
+            f(1) = 10.0_dp*(x(3) - 10.0_dp*theta)
+            f(2) = 10.0_dp*(r - 1.0_dp)
+            f(3) = x(3)
+            jac(1, :) = [50.0_dp*x(2)/(pi*r**2), -50.0_dp*x(1)/(pi*r**2), &
+                10.0_dp]
+            jac(2, :) = [10.0_dp*x(1)/r, 10.0_dp*x(2)/r, 0.0_dp]
+            jac(3, :) = [0.0_dp, 0.0_dp, 1.0_dp]
+        case (BROYDEN_TRIDIAGONAL)
+            do i = 1, n
+                f(i) = (3.0_dp - 2.0_dp*x(i))*x(i) + 1.0_dp
+                jac(i, i) = 3.0_dp - 4.0_dp*x(i)
+                if (i > 1) then
+                    f(i) = f(i) - x(i - 1)
+                    jac(i, i - 1) = -1.0_dp
+                end if
+                if (i < n) then
+                    f(i) = f(i) - 2.0_dp*x(i + 1)
+                    jac(i, i + 1) = -2.0_dp
+                end if
+            end do
+        case (DISCRETE_BVP)
+            h = 1.0_dp/real(n + 1, dp)
+            do i = 1, n
+                f(i) = 2.0_dp*x(i) + 0.5_dp*h**2*(x(i) + real(i, dp)*h &
+                    + 1.0_dp)**3
+                jac(i, i) = 2.0_dp + 1.5_dp*h**2*(x(i) + real(i, dp)*h &
+                    + 1.0_dp)**2
+                if (i > 1) then
+                    f(i) = f(i) - x(i - 1)
+                    jac(i, i - 1) = -1.0_dp
+                end if
+                if (i < n) then
+                    f(i) = f(i) - x(i + 1)
+                    jac(i, i + 1) = -1.0_dp
+                end if
+            end do
+        case (NO_ROOT)
+            f(1) = x(1)**2 + 1.0_dp
+            jac(1, 1) = 2.0_dp*x(1)
+        case default
+            f = huge(1.0_dp)
+        end select
+    end subroutine evaluate
+
+end module fortnum_multiroot_hybrids_minpack_callbacks
+
 program test_fortnum_multiroot_hybrids_minpack
     ! multiroot_hybrids on problems of the MINPACK hybrd test set (More,
     ! Garbow & Hillstrom, ACM TOMS 7 (1981) 17; problem numbers of the
@@ -17,14 +132,12 @@ program test_fortnum_multiroot_hybrids_minpack
     use, intrinsic :: iso_fortran_env, only: dp => real64, error_unit
     use fortnum_multiroot, only: multiroot_hybrids
     use fortnum_status, only: fortnum_status_t, FORTNUM_OK
+    use fortnum_multiroot_hybrids_minpack_callbacks, only: system_fn, nfev, rosenbrock, powell_singular, helical_valley, broyden_tridiagonal, discrete_bvp, no_root
     implicit none
 
-    integer, parameter :: ROSENBROCK = 1, POWELL_SINGULAR = 2, &
-        HELICAL_VALLEY = 3, BROYDEN_TRIDIAGONAL = 4, DISCRETE_BVP = 5, &
-        NO_ROOT = 6
     integer, parameter :: OLD_ROSENBROCK = 78, OLD_POWELL = 154, &
         OLD_HELICAL = 72, OLD_TRIDIAGONAL = 106, OLD_BVP = 64
-    integer :: nfail, nfev
+    integer :: nfail
 
     nfail = 0
     ! hybdrv problem 1
@@ -131,102 +244,7 @@ contains
         end do
     end function bvp_start
 
-    subroutine system_fn(x, f, ctx)
-        real(dp), intent(in) :: x(:)
-        real(dp), intent(out) :: f(:)
-        class(*), intent(in), optional :: ctx
-        real(dp) :: jac(size(x), size(x))
-        nfev = nfev + 1
-        call evaluate(problem_of(ctx), x, f, jac)
-    end subroutine system_fn
 
-    integer function problem_of(ctx)
-        class(*), intent(in), optional :: ctx
-        problem_of = 0
-        if (.not. present(ctx)) return
-        select type (ctx)
-            type is (integer)
-            problem_of = ctx
-        end select
-    end function problem_of
 
-    pure subroutine evaluate(problem, x, f, jac)
-        integer, intent(in) :: problem
-        real(dp), intent(in) :: x(:)
-        real(dp), intent(out) :: f(:), jac(:, :)
-        real(dp), parameter :: pi = acos(-1.0_dp)
-        real(dp) :: theta, r, h
-        integer :: i, n
-
-        jac = 0.0_dp
-        n = size(x)
-        select case (problem)
-        case (ROSENBROCK)
-            f(1) = 10.0_dp*(x(2) - x(1)**2)
-            f(2) = 1.0_dp - x(1)
-            jac(1, :) = [-20.0_dp*x(1), 10.0_dp]
-            jac(2, :) = [-1.0_dp, 0.0_dp]
-        case (POWELL_SINGULAR)
-            f(1) = x(1) + 10.0_dp*x(2)
-            f(2) = sqrt(5.0_dp)*(x(3) - x(4))
-            f(3) = (x(2) - 2.0_dp*x(3))**2
-            f(4) = sqrt(10.0_dp)*(x(1) - x(4))**2
-            jac(1, 1:2) = [1.0_dp, 10.0_dp]
-            jac(2, 3:4) = [sqrt(5.0_dp), -sqrt(5.0_dp)]
-            jac(3, 2:3) = [2.0_dp, -4.0_dp]*(x(2) - 2.0_dp*x(3))
-            jac(4, [1, 4]) = [2.0_dp, -2.0_dp]*sqrt(10.0_dp)*(x(1) - x(4))
-        case (HELICAL_VALLEY)
-            ! MINPACK branch: continuous across x2 = 0 for x1 < 0.
-            if (x(1) > 0.0_dp) then
-                theta = atan(x(2)/x(1))/(2.0_dp*pi)
-            else if (x(1) < 0.0_dp) then
-                theta = atan(x(2)/x(1))/(2.0_dp*pi) + 0.5_dp
-            else
-                theta = sign(0.25_dp, x(2))
-            end if
-            r = hypot(x(1), x(2))
-            f(1) = 10.0_dp*(x(3) - 10.0_dp*theta)
-            f(2) = 10.0_dp*(r - 1.0_dp)
-            f(3) = x(3)
-            jac(1, :) = [50.0_dp*x(2)/(pi*r**2), -50.0_dp*x(1)/(pi*r**2), &
-                10.0_dp]
-            jac(2, :) = [10.0_dp*x(1)/r, 10.0_dp*x(2)/r, 0.0_dp]
-            jac(3, :) = [0.0_dp, 0.0_dp, 1.0_dp]
-        case (BROYDEN_TRIDIAGONAL)
-            do i = 1, n
-                f(i) = (3.0_dp - 2.0_dp*x(i))*x(i) + 1.0_dp
-                jac(i, i) = 3.0_dp - 4.0_dp*x(i)
-                if (i > 1) then
-                    f(i) = f(i) - x(i - 1)
-                    jac(i, i - 1) = -1.0_dp
-                end if
-                if (i < n) then
-                    f(i) = f(i) - 2.0_dp*x(i + 1)
-                    jac(i, i + 1) = -2.0_dp
-                end if
-            end do
-        case (DISCRETE_BVP)
-            h = 1.0_dp/real(n + 1, dp)
-            do i = 1, n
-                f(i) = 2.0_dp*x(i) + 0.5_dp*h**2*(x(i) + real(i, dp)*h &
-                    + 1.0_dp)**3
-                jac(i, i) = 2.0_dp + 1.5_dp*h**2*(x(i) + real(i, dp)*h &
-                    + 1.0_dp)**2
-                if (i > 1) then
-                    f(i) = f(i) - x(i - 1)
-                    jac(i, i - 1) = -1.0_dp
-                end if
-                if (i < n) then
-                    f(i) = f(i) - x(i + 1)
-                    jac(i, i + 1) = -1.0_dp
-                end if
-            end do
-        case (NO_ROOT)
-            f(1) = x(1)**2 + 1.0_dp
-            jac(1, 1) = 2.0_dp*x(1)
-        case default
-            f = huge(1.0_dp)
-        end select
-    end subroutine evaluate
 
 end program test_fortnum_multiroot_hybrids_minpack

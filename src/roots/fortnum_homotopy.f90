@@ -136,8 +136,8 @@ contains
         sys%add_ptr(1) = 1
     end subroutine poly_system_init
 
-    ! Add the term c(coef_index) * prod(x(vars)) to equation eq. A repeated
-    ! index raises the power; an empty vars gives a constant term.
+    !> Add the term c(coef_index) * prod(x(vars)) to equation eq. A repeated
+    !> index raises the power; an empty vars gives a constant term.
     subroutine poly_system_add_term(sys, eq, vars, coef_index)
         type(poly_system_t), intent(inout) :: sys
         integer, intent(in) :: eq
@@ -173,8 +173,8 @@ contains
         sys%ncoef = max(sys%ncoef, coef_index)
     end subroutine poly_system_add_term
 
-    ! Pack the terms by equation (stable, so the first term of an equation is
-    ! the first one added) and split each monomial into distinct variables.
+    !> Pack the terms by equation (stable, so the first term of an equation is
+    !> the first one added) and split each monomial into distinct variables.
     subroutine poly_system_finalize(sys)
         type(poly_system_t), intent(inout) :: sys
 
@@ -253,8 +253,8 @@ contains
         sys%finalized = .true.
     end subroutine poly_system_finalize
 
-    ! f = F(x; c), jac = dF/dx, ft = F(x; dc), rowscale(i) = largest
-    ! |c_k m_k(x)| over the terms of equation i.
+    !> f = F(x; c), jac = dF/dx, ft = F(x; dc), rowscale(i) = largest
+    !> |c_k m_k(x)| over the terms of equation i.
     pure subroutine poly_system_eval(sys, x, c, dc, f, jac, ft, rowscale)
         type(poly_system_t), intent(in) :: sys
         complex(dp), intent(in) :: x(:), c(:), dc(:)
@@ -265,8 +265,8 @@ contains
         call eval_terms(sys, x, c, f, jac, rowscale, dc, ft)
     end subroutine poly_system_eval
 
-    ! F(x; c) with every product and sum in quad precision, rounded to double
-    ! once at the end.
+    !> F(x; c) with every product and sum in quad precision, rounded to double
+    !> once at the end.
     pure subroutine eval_residual_ext(sys, x, c, f)
         type(poly_system_t), intent(in) :: sys
         complex(dp), intent(in) :: x(:), c(:)
@@ -409,8 +409,8 @@ contains
         w%nfact = 0
     end subroutine work_init
 
-    ! Equilibrate J at x with the row scales from evaluation and the column
-    ! scales |x_j|, then factor. Leaves reciprocal row scales in w%rs.
+    !> Equilibrate J at x with the row scales from evaluation and the column
+    !> scales |x_j|, then factor. Leaves reciprocal row scales in w%rs.
     pure subroutine scale_and_factor(n, x, w, ok)
         integer, intent(in) :: n
         complex(dp), intent(in) :: x(:)
@@ -432,7 +432,7 @@ contains
         call lu_factor(n, w%lu, w%ipiv, ok)
     end subroutine scale_and_factor
 
-    ! Right-looking LU with partial pivoting, column oriented, in place.
+    !> Right-looking LU with partial pivoting, column oriented, in place.
     pure subroutine lu_factor(n, a, ipiv, ok)
         integer, intent(in) :: n
         complex(dp), intent(inout) :: a(:, :)
@@ -509,11 +509,11 @@ contains
         end do
     end subroutine lu_solve
 
-    ! Newton at fixed c with equilibrated solves. first and last are the
-    ! relative max-norms of the first and last corrections. The iteration
-    ! fails if the first correction exceeds max_first; it converges below tol,
-    ! when the predicted next correction is below tol, or when a correction
-    ! stops contracting while the previous one was already at roundoff level.
+    !> Newton at fixed c with equilibrated solves. first and last are the
+    !> relative max-norms of the first and last corrections. The iteration
+    !> fails if the first correction exceeds max_first; it converges below tol,
+    !> when the predicted next correction is below tol, or when a correction
+    !> stops contracting while the previous one was already at roundoff level.
     pure subroutine correct(sys, x, c, maxit, tol, max_first, w, ok, first, last)
         type(poly_system_t), intent(in) :: sys
         complex(dp), intent(inout) :: x(:)
@@ -591,13 +591,13 @@ contains
         end do
     end subroutine correct
 
-    ! Taylor coefficients ser(0:K, :) of the path through (x, t), where w%c is
-    ! c(t) and the factors in w belong to J at (a point within tol of) x.
-    ! Order j solves J x_j = -[s^j] F(x_0 + ... + x_{j-1} s^{j-1}; c + s dc).
-    ! w%pp keeps the partial products P_l = X_{v1} ... X_{vl} of every term,
-    ! so each order costs O(j) per factor instead of a full series product:
-    ! coefficient j-1 only lacks the terms with x_{j-1}, and coefficient j is
-    ! formed with x_j = 0.
+    !> Taylor coefficients ser(0:K, :) of the path through (x, t), where w%c is
+    !> c(t) and the factors in w belong to J at (a point within tol of) x.
+    !> Order j solves J x_j = -[s^j] F(x_0 + ... + x_{j-1} s^{j-1}; c + s dc).
+    !> w%pp keeps the partial products P_l = X_{v1} ... X_{vl} of every term,
+    !> so each order costs O(j) per factor instead of a full series product:
+    !> coefficient j-1 only lacks the terms with x_{j-1}, and coefficient j is
+    !> formed with x_j = 0.
     pure subroutine taylor_series(sys, x, w)
         type(poly_system_t), intent(in) :: sys
         complex(dp), intent(in) :: x(:)
@@ -676,9 +676,9 @@ contains
         end do
     end subroutine taylor_series
 
-    ! Coordinatewise Pade [K-1/1] approximant of the Taylor polynomial at h.
-    ! Its pole -1/b follows a nearby singularity of the path; when that pole
-    ! lies within 2h the plain Taylor polynomial is used instead.
+    !> Coordinatewise Pade [K-1/1] approximant of the Taylor polynomial at h.
+    !> Its pole -1/b follows a nearby singularity of the path; when that pole
+    !> lies within 2h the plain Taylor polynomial is used instead.
     pure subroutine predict(n, w, h)
         integer, intent(in) :: n
         type(track_work_t), intent(inout) :: w
@@ -822,13 +822,13 @@ contains
         ok = .true.
     end subroutine track_segment
 
-    ! Fallback tracker with every operation in quad precision, for paths on
-    ! which double precision is exhausted (scaled condition numbers near
-    ! 1/epsilon(1.0_dp)). It is the double tracker's method in its simplest
-    ! form: an RK4 predictor on dx/dt = -J^{-1} dF/dt, a Newton corrector with
-    ! the same row and column scaling, step halving and doubling, and the
-    ! position held as t in the first half of the segment and 1 - t in the
-    ! second. acc is the final relative Newton correction.
+    !> Fallback tracker with every operation in quad precision, for paths on
+    !> which double precision is exhausted (scaled condition numbers near
+    !> 1/epsilon(1.0_dp)). It is the double tracker's method in its simplest
+    !> form: an RK4 predictor on dx/dt = -J^{-1} dF/dt, a Newton corrector with
+    !> the same row and column scaling, step halving and doubling, and the
+    !> position held as t in the first half of the segment and 1 - t in the
+    !> second. acc is the final relative Newton correction.
     subroutine track_segment_qp(sys, xd, ca, cb, opts, ok, nsteps, acc, t0, s0)
         type(poly_system_t), intent(in) :: sys
         complex(dp), intent(inout) :: xd(:)
@@ -930,7 +930,7 @@ contains
 
     contains
 
-        ! c(t) from the nearer end of the segment.
+        !> c(t) from the nearer end of the segment.
         pure subroutine coef_at(tt, ss, cc)
             real(qp), intent(in) :: tt, ss
             complex(qp), intent(out) :: cc(:)
@@ -943,7 +943,7 @@ contains
         end subroutine coef_at
     end subroutine track_segment_qp
 
-    ! F(x; c), J = dF/dx, ft = F(x; dc) and the row scales, in quad precision.
+    !> F(x; c), J = dF/dx, ft = F(x; dc) and the row scales, in quad precision.
     pure subroutine eval_qp(sys, x, c, dc, f, jac, ft, rs)
         type(poly_system_t), intent(in) :: sys
         complex(qp), intent(in) :: x(:), c(:), dc(:)
@@ -983,8 +983,8 @@ contains
         end do
     end subroutine eval_qp
 
-    ! Solve (D_r J D_c) z = D_r b with row scales 1/rs and column scales |x|,
-    ! by Gaussian elimination with partial pivoting; returns D_c z.
+    !> Solve (D_r J D_c) z = D_r b with row scales 1/rs and column scales |x|,
+    !> by Gaussian elimination with partial pivoting; returns D_c z.
     pure subroutine solve_scaled_qp(jac, rs, x, b, dx, good)
         complex(qp), intent(in) :: jac(:, :), b(:), x(:)
         real(qp), intent(in) :: rs(:)
@@ -1055,8 +1055,8 @@ contains
         call solve_scaled_qp(jac, rs, x, -ft, v, good)
     end subroutine velocity_qp
 
-    ! Newton in quad precision with relative corrections; good when the
-    ! correction falls below tol or stops contracting below accept.
+    !> Newton in quad precision with relative corrections; good when the
+    !> correction falls below tol or stops contracting below accept.
     pure subroutine newton_qp(sys, x, c, maxit, tol, max_first, accept, good, &
             first, last)
         type(poly_system_t), intent(in) :: sys
@@ -1102,8 +1102,8 @@ contains
         end do
     end subroutine newton_qp
 
-    ! Track one solution x of F(x; ca) = 0 to F(x; cb) = 0 along the straight
-    ! coefficient segment. acc is the final relative Newton correction.
+    !> Track one solution x of F(x; ca) = 0 to F(x; cb) = 0 along the straight
+    !> coefficient segment. acc is the final relative Newton correction.
     subroutine homotopy_track(sys, x, ca, cb, opts, ok, nsteps, acc)
         type(poly_system_t), intent(in) :: sys
         complex(dp), intent(inout) :: x(:)
@@ -1122,10 +1122,10 @@ contains
         if (present(acc)) acc = a
     end subroutine homotopy_track
 
-    ! Random x0 on the unit torus and complex Gaussian coefficients c0; the
-    ! coefficient of the first term of each equation is then solved so that
-    ! F(x0; c0) = 0. That coefficient index must not occur in another
-    ! equation.
+    !> Random x0 on the unit torus and complex Gaussian coefficients c0; the
+    !> coefficient of the first term of each equation is then solved so that
+    !> F(x0; c0) = 0. That coefficient index must not occur in another
+    !> equation.
     subroutine homotopy_plant(sys, x0, c0, seed)
         type(poly_system_t), intent(in) :: sys
         complex(dp), intent(out) :: x0(:), c0(:)
@@ -1182,8 +1182,8 @@ contains
         c0(sys%ncoef + 1:) = (0.0_dp, 0.0_dp)
     end subroutine homotopy_plant
 
-    ! Track every column of sols from ca to cb in parallel. ok(i) reports
-    ! whether path i reached cb, acc(i) its final relative Newton correction.
+    !> Track every column of sols from ca to cb in parallel. ok(i) reports
+    !> whether path i reached cb, acc(i) its final relative Newton correction.
     subroutine homotopy_move(sys, sols, nsol, ca, cb, opts, out, ok, acc, stats)
         type(poly_system_t), intent(in) :: sys
         complex(dp), intent(in) :: sols(:, :)
@@ -1247,8 +1247,8 @@ contains
         end if
     end subroutine homotopy_move
 
-    ! member(i) is true when endpoint i coincides with another successful
-    ! endpoint within the relative distance tol; njump counts such endpoints.
+    !> member(i) is true when endpoint i coincides with another successful
+    !> endpoint within the relative distance tol; njump counts such endpoints.
     subroutine coinciding(n, out, ok, nsol, tol, member, njump)
         integer, intent(in) :: n, nsol
         complex(dp), intent(in) :: out(:, :)
@@ -1330,9 +1330,9 @@ contains
         !$omp end do
     end subroutine move_worker
 
-    ! Fill the fibre over c0 by monodromy loops c0 -> c1 -> c2 -> c0 with fresh
-    ! random c1, c2, starting from one solution x0. Every loop tracks all
-    ! current solutions in parallel; endpoints not yet known are added.
+    !> Fill the fibre over c0 by monodromy loops c0 -> c1 -> c2 -> c0 with fresh
+    !> random c1, c2, starting from one solution x0. Every loop tracks all
+    !> current solutions in parallel; endpoints not yet known are added.
     subroutine homotopy_monodromy(sys, x0, c0, opts, sols, nsol, status, stats)
         type(poly_system_t), intent(in) :: sys
         complex(dp), intent(in) :: x0(:), c0(:)
@@ -1508,7 +1508,7 @@ contains
             known = .false.
         end function is_known
 
-        ! Append the new points and merge their sorted keys into skeys.
+        !> Append the new points and merge their sorted keys into skeys.
         subroutine merge_new()
             integer :: p, q, r
 

@@ -1,3 +1,55 @@
+module fortnum_multiroot_hybrids_warm_callbacks
+    ! Module procedures, not internal ones: Flang passes internal procedures through
+    ! stack trampolines, which macOS on arm64 cannot execute.
+    use, intrinsic :: iso_fortran_env, only: dp => real64, int64
+    use, intrinsic :: ieee_arithmetic, only: ieee_value, ieee_quiet_nan
+    implicit none
+    integer(int64), parameter :: MASK52 = 2_int64**52 - 1
+    integer, parameter :: NAN_RESIDUAL = 3
+    real(dp) :: noise
+    integer :: nfev
+
+contains
+
+    ! ctx: real shift of the constant term (Broyden tridiagonal), or the
+    ! integer NO_ROOT for F(x) = x^2 + 1 or NAN_RESIDUAL for F = NaN.
+    subroutine system_fn(x, f, ctx)
+        real(dp), intent(in) :: x(:)
+        real(dp), intent(out) :: f(:)
+        class(*), intent(in), optional :: ctx
+        integer :: i, m
+
+        nfev = nfev + 1
+        m = size(x)
+        select type (ctx)
+        type is (integer)
+            f(1) = x(1)**2 + 1.0_dp
+            if (ctx == NAN_RESIDUAL) f(1) = ieee_value(1.0_dp, ieee_quiet_nan)
+        type is (real(dp))
+            do i = 1, m
+                f(i) = (3.0_dp - 2.0_dp*x(i))*x(i) + 1.0_dp + ctx
+                if (i > 1) f(i) = f(i) - x(i - 1)
+                if (i < m) f(i) = f(i) - 2.0_dp*x(i + 1)
+                f(i) = f(i) + noise * bit_noise(x(i))
+            end do
+        end select
+    end subroutine system_fn
+
+    ! Deterministic value in [-1/2, 1/2) from the bits of x: unlike a smooth
+    ! function it changes arbitrarily under the smallest step, like rounding.
+    pure real(dp) function bit_noise(x)
+        real(dp), intent(in) :: x
+        integer(int64) :: h
+
+        h = transfer(x, h)
+        h = ieor(h, ishft(h, 13))
+        h = ieor(h, ishft(h, -7))
+        h = ieor(h, ishft(h, 17))
+        bit_noise = real(iand(h, MASK52), dp) / 2.0_dp**52 - 0.5_dp
+    end function bit_noise
+
+end module fortnum_multiroot_hybrids_warm_callbacks
+
 program test_fortnum_multiroot_hybrids_warm
     ! Warm start of multiroot_hybrids from the previous solve's Jacobian.
     !
@@ -14,14 +66,13 @@ program test_fortnum_multiroot_hybrids_warm
     use, intrinsic :: ieee_arithmetic, only: ieee_value, ieee_quiet_nan
     use fortnum_multiroot, only: multiroot_hybrids, multiroot_hybrids_warm_t
     use fortnum_status, only: fortnum_status_t, FORTNUM_OK
+    use fortnum_multiroot_hybrids_warm_callbacks, only: system_fn, nan_residual, noise, nfev
     implicit none
 
     integer, parameter :: N = 8, NSTEP = 40
     real(dp), parameter :: FTOL = 1.0e-12_dp, DRIFT = 2.0e-3_dp
-    integer, parameter :: NO_ROOT = 2, NAN_RESIDUAL = 3
-    integer(int64), parameter :: MASK52 = 2_int64**52 - 1
-    integer :: nfev, nfail
-    real(dp) :: noise
+    integer, parameter :: NO_ROOT = 2
+    integer :: nfail
 
     nfail = 0
     call check_sequence(0.0_dp)
@@ -186,41 +237,6 @@ contains
         end if
     end subroutine check_failure_paths
 
-    ! ctx: real shift of the constant term (Broyden tridiagonal), or the
-    ! integer NO_ROOT for F(x) = x^2 + 1 or NAN_RESIDUAL for F = NaN.
-    subroutine system_fn(x, f, ctx)
-        real(dp), intent(in) :: x(:)
-        real(dp), intent(out) :: f(:)
-        class(*), intent(in), optional :: ctx
-        integer :: i, m
 
-        nfev = nfev + 1
-        m = size(x)
-        select type (ctx)
-            type is (integer)
-            f(1) = x(1)**2 + 1.0_dp
-            if (ctx == NAN_RESIDUAL) f(1) = ieee_value(1.0_dp, ieee_quiet_nan)
-            type is (real(dp))
-            do i = 1, m
-                f(i) = (3.0_dp - 2.0_dp*x(i))*x(i) + 1.0_dp + ctx
-                if (i > 1) f(i) = f(i) - x(i - 1)
-                if (i < m) f(i) = f(i) - 2.0_dp*x(i + 1)
-                f(i) = f(i) + noise * bit_noise(x(i))
-            end do
-        end select
-    end subroutine system_fn
-
-    ! Deterministic value in [-1/2, 1/2) from the bits of x: unlike a smooth
-    ! function it changes arbitrarily under the smallest step, like rounding.
-    pure real(dp) function bit_noise(x)
-        real(dp), intent(in) :: x
-        integer(int64) :: h
-
-        h = transfer(x, h)
-        h = ieor(h, ishft(h, 13))
-        h = ieor(h, ishft(h, -7))
-        h = ieor(h, ishft(h, 17))
-        bit_noise = real(iand(h, MASK52), dp) / 2.0_dp**52 - 0.5_dp
-    end function bit_noise
 
 end program test_fortnum_multiroot_hybrids_warm

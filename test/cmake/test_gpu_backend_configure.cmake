@@ -5,6 +5,15 @@ if(NOT DEFINED TEST_BINARY_ROOT)
     message(FATAL_ERROR "TEST_BINARY_ROOT is required")
 endif()
 
+# The outer build's compilers, not the first ones on PATH.
+set(outer_compilers)
+if(DEFINED TEST_Fortran_COMPILER)
+    list(APPEND outer_compilers "-DCMAKE_Fortran_COMPILER=${TEST_Fortran_COMPILER}")
+endif()
+if(DEFINED TEST_C_COMPILER)
+    list(APPEND outer_compilers "-DCMAKE_C_COMPILER=${TEST_C_COMPILER}")
+endif()
+
 function(check_configure label expected_result expected_text)
     set(build_dir "${TEST_BINARY_ROOT}/${label}")
     execute_process(
@@ -13,6 +22,7 @@ function(check_configure label expected_result expected_text)
             -B "${build_dir}"
             -DFORTNUM_BUILD_TESTING=OFF
             -DFORTNUM_BUILD_EXAMPLES=OFF
+            ${outer_compilers}
             ${ARGN}
         RESULT_VARIABLE result
         OUTPUT_VARIABLE output
@@ -45,8 +55,17 @@ check_configure(
     host_openmp_rejected failure "requires explicit.*offload target"
     -DFORTNUM_GPU_BACKEND=OPENMP
     -DFORTNUM_OPENMP_TARGET_FLAGS=)
-check_configure(
-    unvalidated_openmp_compiler_rejected failure
-    "requires NVHPC or LLVM Flang 23+"
-    -DFORTNUM_GPU_BACKEND=OPENMP
-    -DFORTNUM_OPENMP_TARGET_FLAGS=-fopenmp)
+if(TEST_Fortran_COMPILER_ID STREQUAL "NVHPC"
+        OR (TEST_Fortran_COMPILER_ID STREQUAL "LLVMFlang"
+            AND TEST_Fortran_COMPILER_VERSION VERSION_GREATER_EQUAL 23))
+    check_configure(
+        validated_openmp_compiler_accepted success "Build files have been written"
+        -DFORTNUM_GPU_BACKEND=OPENMP
+        -DFORTNUM_OPENMP_TARGET_FLAGS=-fopenmp)
+else()
+    check_configure(
+        unvalidated_openmp_compiler_rejected failure
+        "requires NVHPC or LLVM Flang 23+"
+        -DFORTNUM_GPU_BACKEND=OPENMP
+        -DFORTNUM_OPENMP_TARGET_FLAGS=-fopenmp)
+endif()

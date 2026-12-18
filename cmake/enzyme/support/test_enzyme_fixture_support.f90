@@ -1,16 +1,35 @@
+module enzyme_fixture_support_callbacks
+    ! Module procedures, not internal ones: Flang passes internal procedures through
+    ! stack trampolines, which macOS on arm64 cannot execute.
+    use, intrinsic :: iso_fortran_env, only: dp => real64
+    implicit none
+    integer :: calls
+
+contains
+
+    function measure() result(value)
+        real(dp) :: value
+
+        calls = calls + 1
+        value = real(calls, dp)
+    end function measure
+
+end module enzyme_fixture_support_callbacks
+
 program test_enzyme_fixture_support
     use, intrinsic :: iso_fortran_env, only: dp => real64, int64
     use fortnum_enzyme_fixture_support, only: fixture_peak_rss_bytes, &
         fixture_sample_count, fixture_timer_t, fixture_warmup_count, &
         collect_fixture_samples, median_mad, read_fixture_environment, &
         read_fixture_integer, write_fixture_result, write_fixture_scaling_result
+    use enzyme_fixture_support_callbacks, only: measure, calls
     implicit none
 
     type(fixture_timer_t) :: timer
     real(dp) :: median, mad
     real(dp) :: samples(4)
     character(32) :: text
-    integer :: integer_value, calls, unit
+    integer :: integer_value, unit
     logical :: valid
     character(256) :: line
 
@@ -75,14 +94,4 @@ program test_enzyme_fixture_support
     call timer%start()
     if (timer%elapsed_ns() < 0.0_dp) error stop "timer moved backwards"
     if (fixture_peak_rss_bytes() <= 0_int64) error stop "peak RSS unavailable"
-
-contains
-
-    function measure() result(value)
-        real(dp) :: value
-
-        calls = calls + 1
-        value = real(calls, dp)
-    end function measure
-
 end program test_enzyme_fixture_support

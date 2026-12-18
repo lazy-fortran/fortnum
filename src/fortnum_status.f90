@@ -13,8 +13,8 @@ module fortnum_status
     ! Maximum length for the human-readable status message.
     integer, parameter :: MSG_LEN = 120
 
-    ! Opaque status carrier.  Pass by value in pure contexts; pass by reference
-    ! when the callee must update it (intent(out) or intent(inout)).
+    !> Opaque status carrier. Pass by value in pure contexts; pass by reference
+    !> when the callee must update it (intent(out) or intent(inout)).
     type, public :: fortnum_status_t
         integer          :: code    = FORTNUM_OK
         character(MSG_LEN) :: msg  = ""
@@ -31,7 +31,7 @@ contains
         status_ok = (s%code == FORTNUM_OK)
     end function status_ok
 
-    ! Sets the code and message on an existing status object.
+    !> Sets the code and message on an existing status object.
     pure subroutine status_set(s, code, msg)
         type(fortnum_status_t), intent(out) :: s
         integer,          intent(in)        :: code

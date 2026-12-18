@@ -1,3 +1,105 @@
+module fortnum_fgmres_callbacks
+    ! Module procedures, not internal ones: Flang passes internal procedures through
+    ! stack trampolines, which macOS on arm64 cannot execute.
+    use, intrinsic :: iso_fortran_env, only: dp => real64
+    use fortnum_krylov, only: real_gmres_operator
+    use fortnum_linalg, only: dense_solve
+    implicit none
+    integer, parameter :: nb = 10
+    integer, parameter :: n = 120
+    integer :: sum_calls = 0
+    real(dp) :: rot(2, 2)
+    real(dp) :: a(n, n)
+    complex(dp) :: cinv(5, 5)
+    complex(dp) :: cm(5, 5)
+    real(dp) :: spd_inv(6, 6)
+    real(dp) :: spd(6, 6)
+
+contains
+
+    subroutine spd_mv(u, v)
+        real(dp), intent(in) :: u(:)
+        real(dp), intent(out) :: v(:)
+        v = matmul(spd, u)
+    end subroutine spd_mv
+
+    subroutine spd_pc(u, v)
+        real(dp), intent(in) :: u(:)
+        real(dp), intent(out) :: v(:)
+        v = matmul(spd_inv, u)
+    end subroutine spd_pc
+
+    subroutine c_mv(u, v)
+        complex(dp), intent(in) :: u(:)
+        complex(dp), intent(out) :: v(:)
+        v = matmul(cm, u)
+    end subroutine c_mv
+
+    subroutine c_pc(u, v)
+        complex(dp), intent(in) :: u(:)
+        complex(dp), intent(out) :: v(:)
+        v = matmul(cinv, u)
+    end subroutine c_pc
+
+    subroutine c_id(u, v)
+        complex(dp), intent(in) :: u(:)
+        complex(dp), intent(out) :: v(:)
+        v = u
+    end subroutine c_id
+
+    subroutine a_mv(u, v)
+        real(dp), intent(in) :: u(:)
+        real(dp), intent(out) :: v(:)
+        v = matmul(a, u)
+    end subroutine a_mv
+
+    subroutine id_pc(u, v)
+        real(dp), intent(in) :: u(:)
+        real(dp), intent(out) :: v(:)
+        v = u
+    end subroutine id_pc
+
+    subroutine jacobi_pc(u, v)
+        !! Block-diagonal solve with nb x nb diagonal blocks of a.
+        real(dp), intent(in) :: u(:)
+        real(dp), intent(out) :: v(:)
+        integer :: k, lo, hi, st
+        do k = 1, n/nb
+            lo = (k - 1)*nb + 1
+            hi = k*nb
+            call dense_solve(a(lo:hi, lo:hi), u(lo:hi), v(lo:hi), st)
+        end do
+    end subroutine jacobi_pc
+
+    subroutine inner_pc(u, v)
+        real(dp), intent(in) :: u(:)
+        real(dp), intent(out) :: v(:)
+        integer :: st, its
+        real(dp) :: r
+        v = 0.0_dp
+        call real_gmres_operator(a_mv, u, v, 1.0e-14_dp, 3, 3, st, its, r)
+    end subroutine inner_pc
+
+    subroutine rot_mv(u, v)
+        real(dp), intent(in) :: u(:)
+        real(dp), intent(out) :: v(:)
+        v = matmul(rot, u)
+    end subroutine rot_mv
+
+    subroutine rot_id(u, v)
+        real(dp), intent(in) :: u(:)
+        real(dp), intent(out) :: v(:)
+        v = u
+    end subroutine rot_id
+
+    subroutine double_sum(values)
+        complex(dp), intent(inout) :: values(:)
+        sum_calls = sum_calls + 1
+        values = 2*values
+    end subroutine double_sum
+
+end module fortnum_fgmres_callbacks
+
 program test_fortnum_fgmres
     !! FGMRES: exact-inverse, block-Jacobi, variable (inner GMRES) and
     !! stagnation behaviour against dense LU oracles.
@@ -5,17 +107,16 @@ program test_fortnum_fgmres
     use fortnum_krylov, only: complex_fgmres_operator, real_fgmres_operator, &
         real_gmres_operator, KRYLOV_OK, KRYLOV_STAGNATION
     use fortnum_linalg, only: dense_solve, LINALG_OK
+    use fortnum_fgmres_callbacks, only: a_mv, c_id, c_mv, c_pc, double_sum, id_pc, inner_pc, jacobi_pc, rot_id, rot_mv, spd_mv, spd_pc, cm, cinv, a, n, rot, sum_calls, spd, spd_inv
     implicit none
 
-    integer, parameter :: n = 120, nb = 10
-    real(dp) :: a(n, n), b(n), x(n), x_plain(n), x_ref(n), res
-    real(dp) :: spd(6, 6), spd_inv(6, 6), rb(6), rx(6)
-    complex(dp) :: cm(5, 5), cinv(5, 5), cb(5), cx(5), cref(5)
-    real(dp) :: rot(2, 2)
+    real(dp) :: b(n), x(n), x_plain(n), x_ref(n), res
+    real(dp) :: rb(6), rx(6)
+    complex(dp) :: cb(5), cx(5), cref(5)
     integer :: info, it_plain, it_jac, it_var, i, j, it
     complex(dp), parameter :: czero = (0.0_dp, 0.0_dp)
     complex(dp) :: cx_local(5)
-    integer :: it_local, sum_calls = 0
+    integer :: it_local
 
     ! (1a) SPD, exact inverse: one iteration
     spd = 0.0_dp
@@ -139,86 +240,17 @@ contains
         a = a*h
     end subroutine build_convdiff
 
-    subroutine spd_mv(u, v)
-        real(dp), intent(in) :: u(:)
-        real(dp), intent(out) :: v(:)
-        v = matmul(spd, u)
-    end subroutine spd_mv
 
-    subroutine spd_pc(u, v)
-        real(dp), intent(in) :: u(:)
-        real(dp), intent(out) :: v(:)
-        v = matmul(spd_inv, u)
-    end subroutine spd_pc
 
-    subroutine c_mv(u, v)
-        complex(dp), intent(in) :: u(:)
-        complex(dp), intent(out) :: v(:)
-        v = matmul(cm, u)
-    end subroutine c_mv
 
-    subroutine c_pc(u, v)
-        complex(dp), intent(in) :: u(:)
-        complex(dp), intent(out) :: v(:)
-        v = matmul(cinv, u)
-    end subroutine c_pc
 
-    subroutine c_id(u, v)
-        complex(dp), intent(in) :: u(:)
-        complex(dp), intent(out) :: v(:)
-        v = u
-    end subroutine c_id
 
-    subroutine a_mv(u, v)
-        real(dp), intent(in) :: u(:)
-        real(dp), intent(out) :: v(:)
-        v = matmul(a, u)
-    end subroutine a_mv
 
-    subroutine id_pc(u, v)
-        real(dp), intent(in) :: u(:)
-        real(dp), intent(out) :: v(:)
-        v = u
-    end subroutine id_pc
 
-    subroutine jacobi_pc(u, v)
-        !! Block-diagonal solve with nb x nb diagonal blocks of a.
-        real(dp), intent(in) :: u(:)
-        real(dp), intent(out) :: v(:)
-        integer :: k, lo, hi, st
-        do k = 1, n/nb
-            lo = (k - 1)*nb + 1
-            hi = k*nb
-            call dense_solve(a(lo:hi, lo:hi), u(lo:hi), v(lo:hi), st)
-        end do
-    end subroutine jacobi_pc
 
-    subroutine inner_pc(u, v)
-        real(dp), intent(in) :: u(:)
-        real(dp), intent(out) :: v(:)
-        integer :: st, its
-        real(dp) :: r
-        v = 0.0_dp
-        call real_gmres_operator(a_mv, u, v, 1.0e-14_dp, 3, 3, st, its, r)
-    end subroutine inner_pc
 
-    subroutine rot_mv(u, v)
-        real(dp), intent(in) :: u(:)
-        real(dp), intent(out) :: v(:)
-        v = matmul(rot, u)
-    end subroutine rot_mv
 
-    subroutine rot_id(u, v)
-        real(dp), intent(in) :: u(:)
-        real(dp), intent(out) :: v(:)
-        v = u
-    end subroutine rot_id
 
-    subroutine double_sum(values)
-        complex(dp), intent(inout) :: values(:)
-        sum_calls = sum_calls + 1
-        values = 2*values
-    end subroutine double_sum
 
     subroutine require(condition, description)
         logical, intent(in) :: condition

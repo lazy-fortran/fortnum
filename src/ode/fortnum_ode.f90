@@ -91,8 +91,8 @@ module fortnum_ode
     end interface
 
     abstract interface
-        ! Add df/dp^T * rhs_cotangent for one Runge-Kutta stage to gradient.
-        ! The callback owns the parameter layout and must add, not overwrite.
+        !> Add df/dp^T * rhs_cotangent for one Runge-Kutta stage to gradient.
+        !> The callback owns the parameter layout and must add, not overwrite.
         subroutine ode_param_vjp_t(t, y, rhs_cotangent, gradient, ctx)
             import :: dp
             real(dp), intent(in) :: t
@@ -104,13 +104,13 @@ module fortnum_ode
     end interface
 
     abstract interface
-        ! Variational (tangent) RHS for forward sensitivity (#40, trace_rule).
-        ! Returns the directional derivative of ode_rhs_t along the augmented
-        ! tangent: dsdt = J_f(t,y) s + df/dp . vp, where J_f is the RHS Jacobian
-        ! w.r.t. y and the df/dp.vp term carries the parameter-direction part of
-        ! the seed. The caller supplies the closed form (or its own AD) so the
-        ! tangent rides the same trace the primal recorded. y is the primal state
-        ! on the frozen trace; s is the current sensitivity dy/dp.v.
+        !> Variational (tangent) RHS for forward sensitivity.
+        !> Returns the directional derivative of ode_rhs_t along the augmented
+        !> tangent: dsdt = J_f(t,y) s + df/dp . vp, where J_f is the RHS Jacobian
+        !> w.r.t. y and the df/dp.vp term carries the parameter-direction part of
+        !> the seed. The caller supplies the closed form (or its own AD) so the
+        !> tangent rides the same trace the primal recorded. y is the primal state
+        !> on the frozen trace; s is the current sensitivity dy/dp.v.
         subroutine ode_var_rhs_t(t, y, s, dsdt, ctx)
             import :: dp
             real(dp), intent(in)  :: t
@@ -122,9 +122,9 @@ module fortnum_ode
     end interface
 
     abstract interface
-        ! Variational RHS for several tangents at once: column k of dsdt is
-        ! J_f(t,y) s(:,k) + df/dp . vp_k. One call per stage lets the caller
-        ! build J_f and df/dp once for all directions.
+        !> Variational RHS for several tangents at once: column k of dsdt is
+        !> J_f(t,y) s(:,k) + df/dp . vp_k. One call per stage lets the caller
+        !> build J_f and df/dp once for all directions.
         subroutine ode_var_rhs_multi_t(t, y, s, dsdt, ctx)
             import :: dp
             real(dp), intent(in)  :: t
@@ -204,19 +204,19 @@ module fortnum_ode
 
 contains
 
-    ! Analytical tangent of the implicit-stage residual
-    !
-    !     stage - base - alpha*f(t, stage, p) = 0.
-    !
-    ! For every direction, solve
-    !
-    !     (I - alpha*df/dstage) dstage
-    !         = dbase + alpha*(df/dp dp).
-    !
-    ! The caller evaluates rhs_jacobian at the converged primal stage.
-    ! base_tangent carries product/chain-rule contributions from prior stages;
-    ! rhs_parameter_jvp carries already-contracted active-parameter directions.
-    ! One factorization is reused across all direction columns.
+    !> Analytical tangent of the implicit-stage residual
+    !>
+    !>     stage - base - alpha*f(t, stage, p) = 0.
+    !>
+    !> For every direction, solve
+    !>
+    !>     (I - alpha*df/dstage) dstage
+    !>         = dbase + alpha*(df/dp dp).
+    !>
+    !> The caller evaluates rhs_jacobian at the converged primal stage.
+    !> base_tangent carries product/chain-rule contributions from prior stages;
+    !> rhs_parameter_jvp carries already-contracted active-parameter directions.
+    !> One factorization is reused across all direction columns.
     subroutine ode_implicit_stage_jvp(alpha, rhs_jacobian, base_tangent, &
             rhs_parameter_jvp, stage_tangent, status)
         real(dp), intent(in) :: alpha
@@ -285,15 +285,15 @@ contains
         end do
     end subroutine ode_implicit_stage_jvp
 
-    ! Analytical adjoint of the same implicit-stage residual. For every
-    ! stage-output cotangent u, solve
-    !
-    !     (I - alpha*df/dstage)^T lambda = u.
-    !
-    ! The earlier-stage/base cotangent is lambda. The caller-owned parameter
-    ! callback receives alpha*lambda and accumulates
-    ! (df/dp)^T*(alpha*lambda) without forming the parameter Jacobian.
-    ! One transposed factorization is reused across all objective columns.
+    !> Analytical adjoint of the same implicit-stage residual. For every
+    !> stage-output cotangent u, solve
+    !>
+    !>     (I - alpha*df/dstage)^T lambda = u.
+    !>
+    !> The earlier-stage/base cotangent is lambda. The caller-owned parameter
+    !> callback receives alpha*lambda and accumulates
+    !> (df/dp)^T*(alpha*lambda) without forming the parameter Jacobian.
+    !> One transposed factorization is reused across all objective columns.
     subroutine ode_implicit_stage_vjp(t, stage, alpha, rhs_jacobian, &
             parameter_vjp, parameter_count, stage_cotangent, base_cotangent, &
             parameter_cotangent, status, ctx)
@@ -307,7 +307,7 @@ contains
         real(dp), allocatable, intent(out) :: base_cotangent(:,:)
         real(dp), allocatable, intent(out) :: parameter_cotangent(:,:)
         type(fortnum_status_t), intent(out) :: status
-        class(*), intent(in), optional :: ctx
+        class(*), optional :: ctx
 
         integer :: n, nobjective, i, objective, info
         integer, allocatable :: pivots(:)
@@ -376,10 +376,11 @@ contains
         end do
     end subroutine ode_implicit_stage_vjp
 
-    ! Integrate problem%rhs from t0 to t1 with adaptive Cash-Karp RK5(4).
-    ! Records the accepted-step mesh into solution. Event detection lands in
-    ! #16; this primal ignores problem%event.
-    subroutine ode_integrate(problem, workspace, solution, status)
+    !> Integrate problem%rhs from t0 to t1 with adaptive Cash-Karp RK5(4).
+    !> Records the accepted-step mesh into solution. Event detection lands in
+    !> this primal ignores problem%event.
+    subroutine ode_integrate(problem, workspace, solution, status, ctx)
+        class(*), optional :: ctx
         type(ode_problem_t),    intent(in)    :: problem
         type(ode_workspace_t),  intent(inout) :: workspace
         type(ode_solution_t),   intent(inout) :: solution
@@ -427,7 +428,7 @@ contains
             return
         end if
 
-        h = initial_step(problem, workspace, hmax)
+        h = initial_step(problem, workspace, hmax, ctx=ctx)
         err_prev = 1.0_dp
         first_step = .true.
         after_reject = .false.
@@ -453,7 +454,7 @@ contains
                 solution%y(:,nstep+1), dir * h, .false., &
                 workspace%k1, workspace%k2, workspace%k3, workspace%k4, &
                 workspace%k5, workspace%k6, workspace%ytmp, &
-                workspace%y5, workspace%yerr, solution%nfev)
+                workspace%y5, workspace%yerr, solution%nfev, ctx=ctx)
 
             err_norm = error_norm(solution%y(:,nstep+1), workspace%y5, &
                 workspace%yerr, problem%rtol, problem%atol)
@@ -508,9 +509,10 @@ contains
         solution%status = status
     end subroutine ode_integrate
 
-    ! Flat call: build a problem, integrate, hand back the trace. Events are
-    ! not exposed (ode.md §5).
-    subroutine ode_solve(rhs, t0, t1, y0, t_out, y_out, status, rtol, atol)
+    !> Flat call: build a problem, integrate, hand back the trace. Events are
+    !> not exposed.
+    subroutine ode_solve(rhs, t0, t1, y0, t_out, y_out, status, rtol, atol, ctx)
+        class(*), optional :: ctx
         procedure(ode_rhs_t)               :: rhs
         real(dp),               intent(in) :: t0, t1
         real(dp),               intent(in) :: y0(:)
@@ -536,7 +538,7 @@ contains
         if (present(rtol)) problem%rtol = rtol
         if (present(atol)) problem%atol = atol
 
-        call ode_integrate(problem, workspace, solution, status)
+        call ode_integrate(problem, workspace, solution, status, ctx=ctx)
 
         npts = solution%nsteps + 1
         if (allocated(solution%t)) then
@@ -550,26 +552,27 @@ contains
         end if
     end subroutine ode_solve
 
-    ! Forward sensitivity (JVP), trace_rule (ad.md sec 1, 4). Its continuous
-    ! contract is the variational IVP
-    !
-    !   d/dt(dy/dp.v) = J_f(t,y)(dy/dp.v) + df/dp.vp
-    !
-    ! at fixed terminal time. Numerically it advances that IVP over the FROZEN
-    ! accepted-step schedule recorded in solution (solution%t, solution%h).
-    ! Thus it converges to the continuous sensitivity as the primal mesh is
-    ! refined. At finite mesh spacing the same recurrence is also the exact
-    ! tangent of the frozen Cash-Karp step composition; that separate discrete
-    ! contract does not imply zero error against the exact continuous solution.
-    ! Returns s1 = dy(t1)/dp . v, with the direction encoded by s0 (the
-    ! y0-part) and var_rhs (the RHS-parameter part).
-    !
-    ! Re-runs the primal stepper in lockstep with the tangent so the stage
-    ! states match what the primal saw; the step sizes are taken verbatim from
-    ! the recorded trace and never re-adapted. Caller must have called
-    ! ode_integrate first to fill solution. Active: y0 (via s0), parameters (via
-    ! var_rhs). Inactive: tolerances, step controls, status (ad.md sec 3).
-    subroutine ode_integrate_jvp(problem, var_rhs, s0, solution, s1, status)
+    !> Forward sensitivity (JVP), recorded-trace. Its continuous
+    !> contract is the variational IVP
+    !>
+    !>   d/dt(dy/dp.v) = J_f(t,y)(dy/dp.v) + df/dp.vp
+    !>
+    !> at fixed terminal time. Numerically it advances that IVP over the FROZEN
+    !> accepted-step schedule recorded in solution (solution%t, solution%h).
+    !> Thus it converges to the continuous sensitivity as the primal mesh is
+    !> refined. At finite mesh spacing the same recurrence is also the exact
+    !> tangent of the frozen Cash-Karp step composition; that separate discrete
+    !> contract does not imply zero error against the exact continuous solution.
+    !> Returns s1 = dy(t1)/dp . v, with the direction encoded by s0 (the
+    !> y0-part) and var_rhs (the RHS-parameter part).
+    !>
+    !> Re-runs the primal stepper in lockstep with the tangent so the stage
+    !> states match what the primal saw; the step sizes are taken verbatim from
+    !> the recorded trace and never re-adapted. Caller must have called
+    !> ode_integrate first to fill solution. Active: y0 (via s0), parameters (via
+    !> var_rhs). Inactive: tolerances, step controls, status.
+    subroutine ode_integrate_jvp(problem, var_rhs, s0, solution, s1, status, ctx)
+        class(*), optional :: ctx
         type(ode_problem_t),    intent(in)  :: problem
         procedure(ode_var_rhs_t)            :: var_rhs
         real(dp),               intent(in)  :: s0(:)
@@ -608,17 +611,18 @@ contains
             t = solution%t(i)
             h = solution%h(i)
             y = solution%y(:, i)
-            call augmented_step(problem%rhs, var_rhs, t, y, s, h, neq)
+            call augmented_step(problem%rhs, var_rhs, t, y, s, h, neq, ctx=ctx)
         end do
 
         s1 = s
     end subroutine ode_integrate_jvp
 
-    ! ode_integrate_jvp for the columns of s0 in one replay of the trace.
-    ! Column k of s1 equals ode_integrate_jvp with seed s0(:,k) and the k-th
-    ! RHS direction; the primal stages are recomputed once, not per column.
+    !> ode_integrate_jvp for the columns of s0 in one replay of the trace.
+    !> Column k of s1 equals ode_integrate_jvp with seed s0(:,k) and the k-th
+    !> RHS direction; the primal stages are recomputed once, not per column.
     subroutine ode_integrate_jvp_multi(problem, var_rhs, s0, solution, s1, &
-            status)
+            status, ctx)
+        class(*), optional :: ctx
         type(ode_problem_t),     intent(in)  :: problem
         procedure(ode_var_rhs_multi_t)       :: var_rhs
         real(dp),                intent(in)  :: s0(:, :)
@@ -653,22 +657,23 @@ contains
         do i = 1, solution%nsteps
             y = solution%y(:, i)
             call augmented_step_multi(problem%rhs, var_rhs, solution%t(i), y, &
-                s, solution%h(i), neq, size(s0, 2))
+                s, solution%h(i), neq, size(s0, 2), ctx=ctx)
         end do
         call move_alloc(s, s1)
     end subroutine ode_integrate_jvp_multi
 
-    ! Reverse sensitivity (VJP) over the frozen trace. Discrete adjoint: the
-    ! forward product is the composition of per-step linear maps S = M_n...M_1,
-    ! so J^T u = M_1^T...M_n^T u, walking the recorded trace backward. Each
-    ! M_i^T is applied matrix-free by the variational RHS, transposed at the
-    ! stage level. Returns jtu = dy(t1)/dy0 ^T . u in the y0-input space.
-    !
-    ! var_rhs_adj(t,y,lam,out) must apply J_f(t,y)^T lam (the transpose of the
-    ! tangent RHS w.r.t. s). The parameter-gradient quadrature (df/dp^T lam) is
-    ! NOT accumulated here: this returns the y0-adjoint only. The parameter
-    ! adjoint is the documented next step (see header / report).
-    subroutine ode_integrate_vjp(problem, var_rhs_adj, u, solution, jtu, status)
+    !> Reverse sensitivity (VJP) over the frozen trace. Discrete adjoint: the
+    !> forward product is the composition of per-step linear maps S = M_n...M_1,
+    !> so J^T u = M_1^T...M_n^T u, walking the recorded trace backward. Each
+    !> M_i^T is applied matrix-free by the variational RHS, transposed at the
+    !> stage level. Returns jtu = dy(t1)/dy0 ^T . u in the y0-input space.
+    !>
+    !> var_rhs_adj(t,y,lam,out) must apply J_f(t,y)^T lam (the transpose of the
+    !> tangent RHS w.r.t. s). The parameter-gradient quadrature (df/dp^T lam) is
+    !> NOT accumulated here: this returns the y0-adjoint only. The parameter
+    !> adjoint is the documented next step (see header / report).
+    subroutine ode_integrate_vjp(problem, var_rhs_adj, u, solution, jtu, status, ctx)
+        class(*), optional :: ctx
         type(ode_problem_t),    intent(in)  :: problem
         procedure(ode_var_rhs_t)            :: var_rhs_adj
         real(dp),               intent(in)  :: u(:)
@@ -707,16 +712,17 @@ contains
             t = solution%t(i)
             h = solution%h(i)
             y = solution%y(:, i)
-            call augmented_step_adj(problem%rhs, var_rhs_adj, t, y, lam, h, neq)
+            call augmented_step_adj(problem%rhs, var_rhs_adj, t, y, lam, h, neq, ctx=ctx)
         end do
 
         jtu = lam
     end subroutine ode_integrate_vjp
 
-    ! Discrete adjoint for both initial state and RHS parameters. param_vjp
-    ! accumulates df/dp^T times each stage cotangent directly into parameter_vjp.
+    !> Discrete adjoint for both initial state and RHS parameters. param_vjp
+    !> accumulates df/dp^T times each stage cotangent directly into parameter_vjp.
     subroutine ode_integrate_parameter_vjp(problem, var_rhs_adj, param_vjp, u, &
-            parameter_count, solution, jtu, parameter_vjp, status)
+            parameter_count, solution, jtu, parameter_vjp, status, ctx)
+        class(*), optional :: ctx
         type(ode_problem_t),    intent(in)  :: problem
         procedure(ode_var_rhs_t)            :: var_rhs_adj
         procedure(ode_param_vjp_t)          :: param_vjp
@@ -769,7 +775,7 @@ contains
             h = solution%h(i)
             y = solution%y(:, i)
             call augmented_step_adj(problem%rhs, var_rhs_adj, t, y, lam, h, &
-                neq, param_vjp, parameter_vjp)
+                neq, param_vjp, parameter_vjp, ctx=ctx)
         end do
 
         jtu = lam
@@ -823,7 +829,8 @@ contains
     end subroutine ode_build_checkpoints
 
     subroutine ode_integrate_vjp_checkpointed(problem, var_rhs_adj, u, &
-            checkpoints, jtu, status)
+            checkpoints, jtu, status, ctx)
+        class(*), optional :: ctx
         type(ode_problem_t), intent(in) :: problem
         procedure(ode_var_rhs_t) :: var_rhs_adj
         real(dp), intent(in) :: u(:)
@@ -878,14 +885,14 @@ contains
                 call cash_karp_step(problem%rhs, checkpoints%t(global_step), &
                     states(:, local_step), checkpoints%h(global_step), .false., &
                     k1, k2, k3, k4, k5, k6, scratch, next_state, &
-                    error_estimate, nfev)
+                    error_estimate, nfev, ctx=ctx)
                 states(:, local_step + 1) = next_state
             end do
             do global_step = end_step, start_step + 1, -1
                 local_step = global_step - start_step
                 call augmented_step_adj(problem%rhs, var_rhs_adj, &
                     checkpoints%t(global_step), states(:, local_step), lam, &
-                    checkpoints%h(global_step), neq)
+                    checkpoints%h(global_step), neq, ctx=ctx)
             end do
         end do
 
@@ -921,7 +928,8 @@ contains
     end subroutine ode_build_recompute_trace
 
     subroutine ode_integrate_vjp_recomputed(problem, var_rhs_adj, u, trace, &
-            jtu, status)
+            jtu, status, ctx)
+        class(*), optional :: ctx
         type(ode_problem_t), intent(in) :: problem
         procedure(ode_var_rhs_t) :: var_rhs_adj
         real(dp), intent(in) :: u(:)
@@ -964,21 +972,22 @@ contains
             do forward_step = 1, reverse_step - 1
                 call cash_karp_step(problem%rhs, trace%t(forward_step), y, &
                     trace%h(forward_step), .false., k1, k2, k3, k4, k5, k6, &
-                    scratch, next_state, error_estimate, nfev)
+                    scratch, next_state, error_estimate, nfev, ctx=ctx)
                 y = next_state
             end do
             call augmented_step_adj(problem%rhs, var_rhs_adj, &
-                trace%t(reverse_step), y, lam, trace%h(reverse_step), neq)
+                trace%t(reverse_step), y, lam, trace%h(reverse_step), neq, ctx=ctx)
         end do
 
         jtu = lam
     end subroutine ode_integrate_vjp_recomputed
 
-    ! One Cash-Karp step on the augmented state (y, s): the primal stages drive
-    ! the tangent stages so they share the same internal states. h is taken from
-    ! the frozen trace (signed). On return s holds the propagated sensitivity;
-    ! y is advanced too but discarded by the caller (the trace already has it).
-    subroutine augmented_step(rhs, var_rhs, t, y, s, h, neq)
+    !> One Cash-Karp step on the augmented state (y, s): the primal stages drive
+    !> the tangent stages so they share the same internal states. h is taken from
+    !> the frozen trace (signed). On return s holds the propagated sensitivity;
+    !> y is advanced too but discarded by the caller (the trace already has it).
+    subroutine augmented_step(rhs, var_rhs, t, y, s, h, neq, ctx)
+        class(*), optional :: ctx
         procedure(ode_rhs_t)     :: rhs
         procedure(ode_var_rhs_t) :: var_rhs
         real(dp), intent(in)     :: t
@@ -991,46 +1000,48 @@ contains
         real(dp) :: sk1(neq), sk2(neq), sk3(neq), sk4(neq), sk5(neq), sk6(neq)
         real(dp) :: yt(neq), st(neq)
 
-        call ck_stage(rhs, var_rhs, t, y, s, yk1, sk1)
+        call ck_stage(rhs, var_rhs, t, y, s, yk1, sk1, ctx=ctx)
 
         yt = y + h * (CK_A21 * yk1)
         st = s + h * (CK_A21 * sk1)
-        call ck_stage(rhs, var_rhs, t + CK_C2 * h, yt, st, yk2, sk2)
+        call ck_stage(rhs, var_rhs, t + CK_C2 * h, yt, st, yk2, sk2, ctx=ctx)
 
         yt = y + h * (CK_A31 * yk1 + CK_A32 * yk2)
         st = s + h * (CK_A31 * sk1 + CK_A32 * sk2)
-        call ck_stage(rhs, var_rhs, t + CK_C3 * h, yt, st, yk3, sk3)
+        call ck_stage(rhs, var_rhs, t + CK_C3 * h, yt, st, yk3, sk3, ctx=ctx)
 
         yt = y + h * (CK_A41 * yk1 + CK_A42 * yk2 + CK_A43 * yk3)
         st = s + h * (CK_A41 * sk1 + CK_A42 * sk2 + CK_A43 * sk3)
-        call ck_stage(rhs, var_rhs, t + CK_C4 * h, yt, st, yk4, sk4)
+        call ck_stage(rhs, var_rhs, t + CK_C4 * h, yt, st, yk4, sk4, ctx=ctx)
 
         yt = y + h * (CK_A51 * yk1 + CK_A52 * yk2 + CK_A53 * yk3 + CK_A54 * yk4)
         st = s + h * (CK_A51 * sk1 + CK_A52 * sk2 + CK_A53 * sk3 + CK_A54 * sk4)
-        call ck_stage(rhs, var_rhs, t + CK_C5 * h, yt, st, yk5, sk5)
+        call ck_stage(rhs, var_rhs, t + CK_C5 * h, yt, st, yk5, sk5, ctx=ctx)
 
         yt = y + h * (CK_A61 * yk1 + CK_A62 * yk2 + CK_A63 * yk3 &
             + CK_A64 * yk4 + CK_A65 * yk5)
         st = s + h * (CK_A61 * sk1 + CK_A62 * sk2 + CK_A63 * sk3 &
             + CK_A64 * sk4 + CK_A65 * sk5)
-        call ck_stage(rhs, var_rhs, t + CK_C6 * h, yt, st, yk6, sk6)
+        call ck_stage(rhs, var_rhs, t + CK_C6 * h, yt, st, yk6, sk6, ctx=ctx)
 
         y = y + h * (CK_B5_1 * yk1 + CK_B5_3 * yk3 + CK_B5_4 * yk4 + CK_B5_6 * yk6)
         s = s + h * (CK_B5_1 * sk1 + CK_B5_3 * sk3 + CK_B5_4 * sk4 + CK_B5_6 * sk6)
     end subroutine augmented_step
 
-    ! Evaluate primal and tangent stage derivatives at (t, y, s).
-    subroutine ck_stage(rhs, var_rhs, t, y, s, ydot, sdot)
+    !> Evaluate primal and tangent stage derivatives at (t, y, s).
+    subroutine ck_stage(rhs, var_rhs, t, y, s, ydot, sdot, ctx)
+        class(*), optional :: ctx
         procedure(ode_rhs_t)     :: rhs
         procedure(ode_var_rhs_t) :: var_rhs
         real(dp), intent(in)  :: t, y(:), s(:)
         real(dp), intent(out) :: ydot(:), sdot(:)
-        call rhs(t, y, ydot)
-        call var_rhs(t, y, s, sdot)
+        call rhs(t, y, ydot, ctx)
+        call var_rhs(t, y, s, sdot, ctx)
     end subroutine ck_stage
 
-    ! augmented_step with a block of tangent columns.
-    subroutine augmented_step_multi(rhs, var_rhs, t, y, s, h, neq, m)
+    !> augmented_step with a block of tangent columns.
+    subroutine augmented_step_multi(rhs, var_rhs, t, y, s, h, neq, m, ctx)
+        class(*), optional :: ctx
         procedure(ode_rhs_t)           :: rhs
         procedure(ode_var_rhs_multi_t) :: var_rhs
         real(dp), intent(in)     :: t
@@ -1044,47 +1055,48 @@ contains
         real(dp) :: sk5(neq, m), sk6(neq, m)
         real(dp) :: yt(neq), st(neq, m)
 
-        call rhs(t, y, yk1)
-        call var_rhs(t, y, s, sk1)
+        call rhs(t, y, yk1, ctx)
+        call var_rhs(t, y, s, sk1, ctx)
 
         yt = y + h * (CK_A21 * yk1)
         st = s + h * (CK_A21 * sk1)
-        call rhs(t + CK_C2 * h, yt, yk2)
-        call var_rhs(t + CK_C2 * h, yt, st, sk2)
+        call rhs(t + CK_C2 * h, yt, yk2, ctx)
+        call var_rhs(t + CK_C2 * h, yt, st, sk2, ctx)
 
         yt = y + h * (CK_A31 * yk1 + CK_A32 * yk2)
         st = s + h * (CK_A31 * sk1 + CK_A32 * sk2)
-        call rhs(t + CK_C3 * h, yt, yk3)
-        call var_rhs(t + CK_C3 * h, yt, st, sk3)
+        call rhs(t + CK_C3 * h, yt, yk3, ctx)
+        call var_rhs(t + CK_C3 * h, yt, st, sk3, ctx)
 
         yt = y + h * (CK_A41 * yk1 + CK_A42 * yk2 + CK_A43 * yk3)
         st = s + h * (CK_A41 * sk1 + CK_A42 * sk2 + CK_A43 * sk3)
-        call rhs(t + CK_C4 * h, yt, yk4)
-        call var_rhs(t + CK_C4 * h, yt, st, sk4)
+        call rhs(t + CK_C4 * h, yt, yk4, ctx)
+        call var_rhs(t + CK_C4 * h, yt, st, sk4, ctx)
 
         yt = y + h * (CK_A51 * yk1 + CK_A52 * yk2 + CK_A53 * yk3 + CK_A54 * yk4)
         st = s + h * (CK_A51 * sk1 + CK_A52 * sk2 + CK_A53 * sk3 + CK_A54 * sk4)
-        call rhs(t + CK_C5 * h, yt, yk5)
-        call var_rhs(t + CK_C5 * h, yt, st, sk5)
+        call rhs(t + CK_C5 * h, yt, yk5, ctx)
+        call var_rhs(t + CK_C5 * h, yt, st, sk5, ctx)
 
         yt = y + h * (CK_A61 * yk1 + CK_A62 * yk2 + CK_A63 * yk3 &
             + CK_A64 * yk4 + CK_A65 * yk5)
         st = s + h * (CK_A61 * sk1 + CK_A62 * sk2 + CK_A63 * sk3 &
             + CK_A64 * sk4 + CK_A65 * sk5)
-        call rhs(t + CK_C6 * h, yt, yk6)
-        call var_rhs(t + CK_C6 * h, yt, st, sk6)
+        call rhs(t + CK_C6 * h, yt, yk6, ctx)
+        call var_rhs(t + CK_C6 * h, yt, st, sk6, ctx)
 
         y = y + h * (CK_B5_1 * yk1 + CK_B5_3 * yk3 + CK_B5_4 * yk4 + CK_B5_6 * yk6)
         s = s + h * (CK_B5_1 * sk1 + CK_B5_3 * sk3 + CK_B5_4 * sk4 + CK_B5_6 * sk6)
     end subroutine augmented_step_multi
 
-    ! Discrete-adjoint step: the transpose of augmented_step's linear s-map.
-    ! The forward s-update is s' = s + h sum b_i sk_i with sk_i a linear chain
-    ! in the earlier sk_j; the adjoint propagates lam through the transposed
-    ! chain. Implemented matrix-free: each stage's contribution to lam is
-    ! var_rhs_adj(t_i, y_i, .)^T applied to the accumulated stage adjoint.
+    !> Discrete-adjoint step: the transpose of augmented_step's linear s-map.
+    !> The forward s-update is s' = s + h sum b_i sk_i with sk_i a linear chain
+    !> in the earlier sk_j; the adjoint propagates lam through the transposed
+    !> chain. Implemented matrix-free: each stage's contribution to lam is
+    !> var_rhs_adj(t_i, y_i, .)^T applied to the accumulated stage adjoint.
     subroutine augmented_step_adj(rhs, var_rhs_adj, t, y, lam, h, neq, &
-            param_vjp, parameter_gradient)
+            param_vjp, parameter_gradient, ctx)
+        class(*), optional :: ctx
         procedure(ode_rhs_t)     :: rhs
         procedure(ode_var_rhs_t) :: var_rhs_adj
         real(dp), intent(in)     :: t
@@ -1107,19 +1119,19 @@ contains
 
         ! Recompute the primal stage STATES so the transposed Jacobian g_i^T is
         ! evaluated at the same nodes the forward tangent used.
-        call rhs(t, y, yk1)
+        call rhs(t, y, yk1, ctx)
         yn(:, 1) = y;  tn(1) = t
         yt = y + h * (CK_A21 * yk1)
-        call rhs(t + CK_C2 * h, yt, yk2); yn(:, 2) = yt; tn(2) = t + CK_C2 * h
+        call rhs(t + CK_C2 * h, yt, yk2, ctx); yn(:, 2) = yt; tn(2) = t + CK_C2 * h
         yt = y + h * (CK_A31 * yk1 + CK_A32 * yk2)
-        call rhs(t + CK_C3 * h, yt, yk3); yn(:, 3) = yt; tn(3) = t + CK_C3 * h
+        call rhs(t + CK_C3 * h, yt, yk3, ctx); yn(:, 3) = yt; tn(3) = t + CK_C3 * h
         yt = y + h * (CK_A41 * yk1 + CK_A42 * yk2 + CK_A43 * yk3)
-        call rhs(t + CK_C4 * h, yt, yk4); yn(:, 4) = yt; tn(4) = t + CK_C4 * h
+        call rhs(t + CK_C4 * h, yt, yk4, ctx); yn(:, 4) = yt; tn(4) = t + CK_C4 * h
         yt = y + h * (CK_A51 * yk1 + CK_A52 * yk2 + CK_A53 * yk3 + CK_A54 * yk4)
-        call rhs(t + CK_C5 * h, yt, yk5); yn(:, 5) = yt; tn(5) = t + CK_C5 * h
+        call rhs(t + CK_C5 * h, yt, yk5, ctx); yn(:, 5) = yt; tn(5) = t + CK_C5 * h
         yt = y + h * (CK_A61 * yk1 + CK_A62 * yk2 + CK_A63 * yk3 &
             + CK_A64 * yk4 + CK_A65 * yk5)
-        call rhs(t + CK_C6 * h, yt, yk6); yn(:, 6) = yt; tn(6) = t + CK_C6 * h
+        call rhs(t + CK_C6 * h, yt, yk6, ctx); yn(:, 6) = yt; tn(6) = t + CK_C6 * h
 
         ! Tableau coupling/weights as a matrix, zeros for unused entries.
         a = 0.0_dp; b = 0.0_dp
@@ -1142,9 +1154,9 @@ contains
             if (present(param_vjp)) then
                 if (.not. present(parameter_gradient)) &
                     error stop "missing ODE parameter gradient"
-                call param_vjp(tn(i), yn(:, i), skbar(:, i), parameter_gradient)
+                call param_vjp(tn(i), yn(:, i), skbar(:, i), parameter_gradient, ctx)
             end if
-            call var_rhs_adj(tn(i), yn(:, i), skbar(:, i), inbar) ! g_i^T skbar_i
+            call var_rhs_adj(tn(i), yn(:, i), skbar(:, i), inbar, ctx) ! g_i^T skbar_i
             sbar = sbar + inbar
             do j = 1, i - 1
                 skbar(:, j) = skbar(:, j) + h * a(i, j) * inbar
@@ -1187,7 +1199,7 @@ contains
         ok = .true.
     end function validate_problem
 
-    ! Allocate stage and temporary arrays once when the size changes.
+    !> Allocate stage and temporary arrays once when the size changes.
     subroutine ensure_workspace(workspace, neq)
         type(ode_workspace_t), intent(inout) :: workspace
         integer,               intent(in)    :: neq
@@ -1215,7 +1227,7 @@ contains
         allocate(a(n))
     end subroutine realloc
 
-    ! RMS norm of the local error scaled by atol + rtol*max(|y|,|y5|).
+    !> RMS norm of the local error scaled by atol + rtol*max(|y|,|y5|).
     real(dp) function error_norm(y, y5, yerr, rtol, atol) result(en)
         real(dp), intent(in) :: y(:), y5(:), yerr(:)
         real(dp), intent(in) :: rtol, atol
@@ -1230,8 +1242,8 @@ contains
         en = sqrt(acc / real(n, dp))
     end function error_norm
 
-    ! Step-growth factor. PI form on accepted history; pure I form when
-    ! restarting (Hairer I, II.4). Clamped to [FAC_MIN, FAC_MAX].
+    !> Step-growth factor. PI form on accepted history; pure I form when
+    !> restarting (Hairer I, II.4). Clamped to [FAC_MIN, FAC_MAX].
     real(dp) function control_factor(err_norm, err_prev, restart) result(fac)
         real(dp), intent(in) :: err_norm, err_prev
         logical,  intent(in) :: restart
@@ -1245,9 +1257,10 @@ contains
         fac = max(FAC_MIN, min(FAC_MAX, fac))
     end function control_factor
 
-    ! Starting step from the scaled RHS magnitude at t0 (Hairer I, II.4),
-    ! falling back to a fraction of the span. Returns a positive magnitude.
-    real(dp) function initial_step(problem, workspace, hmax) result(h)
+    !> Starting step from the scaled RHS magnitude at t0 (Hairer I, II.4),
+    !> falling back to a fraction of the span. Returns a positive magnitude.
+    real(dp) function initial_step(problem, workspace, hmax, ctx) result(h)
+        class(*), optional :: ctx
         type(ode_problem_t),   intent(in)    :: problem
         type(ode_workspace_t), intent(inout) :: workspace
         real(dp),              intent(in)    :: hmax
@@ -1258,7 +1271,7 @@ contains
             return
         end if
         n = size(problem%y0)
-        call problem%rhs(problem%t0, problem%y0, workspace%k1)
+        call problem%rhs(problem%t0, problem%y0, workspace%k1, ctx)
         d0 = 0.0_dp
         d1 = 0.0_dp
         do i = 1, n
@@ -1291,7 +1304,7 @@ contains
         allocate(solution%err(cap))
     end subroutine alloc_trace
 
-    ! Grow the recorded trace to capacity cap, preserving content.
+    !> Grow the recorded trace to capacity cap, preserving content.
     subroutine grow_trace(solution, neq, cap)
         type(ode_solution_t), intent(inout) :: solution
         integer,              intent(in)    :: neq, cap
@@ -1312,8 +1325,8 @@ contains
         call move_alloc(ee, solution%err)
     end subroutine grow_trace
 
-    ! Trim trace arrays to the final recorded length: t/y carry nstep+1
-    ! points, h/err carry nstep accepted steps.
+    !> Trim trace arrays to the final recorded length: t/y carry nstep+1
+    !> points, h/err carry nstep accepted steps.
     subroutine trim_trace(solution, nstep, neq)
         type(ode_solution_t), intent(inout) :: solution
         integer,              intent(in)    :: nstep, neq

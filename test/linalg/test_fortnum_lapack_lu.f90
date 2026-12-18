@@ -3,6 +3,7 @@ program test_fortnum_lapack_lu
     ! reconstructions; singular and illegal inputs report LAPACK info codes.
     use fortnum_kinds, only: dp
     use fortnum_lapack_lu
+    !$ use omp_lib, only: omp_set_num_threads
     implicit none
     integer, parameter :: qp = selected_real_kind(33, 4931)
     real(qp), parameter :: eps = real(epsilon(1.0_dp), qp)
@@ -13,10 +14,18 @@ program test_fortnum_lapack_lu
     call dense_complex(130)
     call rectangular(90, 40)
     call rectangular(40, 90)
+    ! the threaded panel LU with lookahead: several panels, partial last one
+    !$ call omp_set_num_threads(4)
+    call rectangular(330, 290)
+    call rectangular(290, 330)
+    call dense_complex(170)
     call singular()
     call band_real(40, 3, 2)
     call band_real(9, 0, 4)
     call band_complex(37, 2, 3)
+    call interchanges(50, 70, 1)
+    call interchanges(50, 70, -1)
+    call interchanges(1500, 1400, 1)
     print '(a)', 'LU family matches quad precision'
 
 contains
@@ -29,6 +38,37 @@ contains
             error stop 1
         end if
     end subroutine require
+
+    ! DLASWP against the interchanges applied one by one to row labels
+    subroutine interchanges(m, n, incx)
+        integer, intent(in) :: m, n, incx
+        real(dp), allocatable :: a(:, :), a0(:, :)
+        integer, allocatable :: ipiv(:), rows(:)
+        integer :: k, k1, k2, t
+        allocate (a(m + 2, n), ipiv(m), rows(m))
+        call fill(a, 0.53_dp)
+        a0 = a
+        k1 = 3
+        k2 = m - 4
+        do k = 1, m
+            ipiv(k) = k + mod(7*k*k + 3, m - k + 1)
+        end do
+        do k = 1, m
+            rows(k) = k
+        end do
+        if (incx > 0) then
+            do k = k1, k2
+                t = rows(k); rows(k) = rows(ipiv(k)); rows(ipiv(k)) = t
+            end do
+        else
+            ! reverse order: ipiv(k) for k = k2 down to k1
+            do k = k2, k1, -1
+                t = rows(k); rows(k) = rows(ipiv(k)); rows(ipiv(k)) = t
+            end do
+        end if
+        call fortnum_dlaswp(n, a, m + 2, k1, k2, ipiv, incx)
+        call require(all(a(1:m, :) == a0(rows, :)) .and. all(a(m + 1:, :) == a0(m + 1:, :)), 'dlaswp')
+    end subroutine interchanges
 
     subroutine fill(x, seed)
         real(dp), intent(out) :: x(:, :)
@@ -131,9 +171,12 @@ contains
     ! P L U reproduces A for tall and wide matrices
     subroutine rectangular(m, n)
         integer, intent(in) :: m, n
-        real(dp) :: a(m, n), f(m, n)
-        real(qp) :: l(m, min(m, n)), u(min(m, n), n), plu(m, n), t
-        integer :: ipiv(min(m, n)), info, i, j
+        real(dp), allocatable :: a(:, :), f(:, :)
+        real(qp), allocatable :: l(:, :), u(:, :), plu(:, :)
+        real(qp) :: t
+        integer, allocatable :: ipiv(:)
+        integer :: info, i, j
+        allocate (a(m, n), f(m, n), l(m, min(m, n)), u(min(m, n), n), plu(m, n), ipiv(min(m, n)))
         call fill(a, 0.53_dp)
         f = a
         call fortnum_dgetrf(m, n, f, m, ipiv, info)

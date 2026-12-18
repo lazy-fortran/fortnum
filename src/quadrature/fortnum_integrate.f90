@@ -43,7 +43,7 @@ module fortnum_integrate
         end function integrate_integrand_t
     end interface
 
-    ! QUADPACK alist/blist/rlist/elist workspace, one entry per subinterval.
+    !> QUADPACK alist/blist/rlist/elist workspace, one entry per subinterval.
     type :: integrate_workspace_t
         integer               :: limit = 0
         integer               :: last  = 0
@@ -56,7 +56,7 @@ module fortnum_integrate
         integer,  allocatable :: ndin(:)
     end type integrate_workspace_t
 
-    ! Wynn epsilon table (QUADPACK qelg workspace) for the QAGS path.
+    !> Wynn epsilon table (QUADPACK qelg workspace) for the QAGS path.
     type :: integrate_epstab_t
         integer  :: n = 0
         real(dp) :: tab(52) = 0.0_dp
@@ -66,8 +66,8 @@ module fortnum_integrate
         integer  :: nres = 0
     end type integrate_epstab_t
 
-    ! Value, error, status, and the frozen accepted subdivision (the trace_rule
-    ! schedule of ADR section 3.3).
+    !> Value, error, status, and the frozen accepted subdivision (the recorded-trace
+    !> schedule).
     type :: integrate_result_t
         real(dp)               :: value  = 0.0_dp
         real(dp)               :: abserr = 0.0_dp
@@ -100,9 +100,7 @@ module fortnum_integrate
 
 contains
 
-    ! ------------------------------------------------------------------
-    ! QAG: globally adaptive, selectable GK rule, no extrapolation.
-    ! ------------------------------------------------------------------
+    !> QAG, globally adaptive with a selectable GK rule, no extrapolation.
     subroutine integrate_qag(f, a, b, epsabs, epsrel, workspace, result, &
             status, key, limit, ctx)
         procedure(integrate_integrand_t)        :: f
@@ -139,7 +137,7 @@ contains
 
     contains
 
-        ! The local bridge owns the callback association for this driver call.
+        !> The local bridge owns the callback association for this driver call.
         subroutine qag_core(use_eps)
             logical, intent(in) :: use_eps
             type(integrate_epstab_t) :: dummy_eps
@@ -150,9 +148,7 @@ contains
 
     end subroutine integrate_qag
 
-    ! ------------------------------------------------------------------
-    ! QAGS: adaptive bisection plus Wynn epsilon extrapolation. Fixed GK21.
-    ! ------------------------------------------------------------------
+    !> QAGS, adaptive bisection plus Wynn epsilon extrapolation. Fixed GK21.
     subroutine integrate_qags(f, a, b, epsabs, epsrel, workspace, epstab, &
             result, status, limit, ctx)
         procedure(integrate_integrand_t)        :: f
@@ -195,12 +191,10 @@ contains
 
     end subroutine integrate_qags
 
-    ! ------------------------------------------------------------------
-    ! QAGP: QAGS seeded with user break points so each known interior
-    ! singularity or kink starts on a panel boundary. Break points coinciding
-    ! with a or b are ambiguous (the break structure is not well defined for a
-    ! frozen-subdivision derivative): reported as FORTNUM_DOMAIN_ERROR.
-    ! ------------------------------------------------------------------
+    !> QAGP, QAGS seeded with user break points so each known interior
+    !> singularity or kink starts on a panel boundary. Break points coinciding
+    !> with a or b are ambiguous (the break structure is not well defined for a
+    !> frozen-subdivision derivative): reported as FORTNUM_DOMAIN_ERROR.
     subroutine integrate_qagp(f, a, b, points, epsabs, epsrel, workspace, &
             epstab, result, status, limit, ctx)
         procedure(integrate_integrand_t)        :: f
@@ -304,15 +298,13 @@ contains
 
     end subroutine integrate_qagp
 
-    ! ------------------------------------------------------------------
-    ! QAGIU: semi-infinite or doubly infinite interval mapped to (0,1] by the
-    ! QUADPACK dqagi transform, then driven by the QAGS machinery. The Jacobian
-    ! 1/t**2 is folded into the host-associated panel wrapper; the endpoint
-    ! singularity it puts at t = 0 is what the epsilon path is built for.
-    !   inf = +1: [bound, +inf),  x = bound + (1-t)/t
-    !   inf = -1: (-inf, bound],  x = bound - (1-t)/t
-    !   inf = +2: (-inf, +inf), split at bound, both transforms, summed.
-    ! ------------------------------------------------------------------
+    !> QAGIU, semi-infinite or doubly infinite interval mapped to (0,1] by the
+    !> QUADPACK dqagi transform, then driven by the QAGS machinery. The Jacobian
+    !> 1/t**2 is folded into the host-associated panel wrapper; the endpoint
+    !> singularity it puts at t = 0 is what the epsilon path is built for.
+    !>   inf = +1: [bound, +inf), x = bound + (1-t)/t
+    !>   inf = -1: (-inf, bound], x = bound - (1-t)/t
+    !>   inf = +2: (-inf, +inf), split at bound, both transforms, summed.
     subroutine integrate_qagiu(f, bound, inf, epsabs, epsrel, workspace, &
             epstab, result, status, limit, ctx)
         procedure(integrate_integrand_t)        :: f
@@ -367,9 +359,9 @@ contains
 
     contains
 
-        ! inf = +/-1 is one QAGS run on (0,1] with the sign-selected transform.
-        ! inf = +2 is the sum of the +inf and -inf halves: two independent runs
-        ! sharing the same transformed interval, each with its own sign, summed.
+        !> inf = +/-1 is one QAGS run on (0,1] with the sign-selected transform.
+        !> inf = +2 is the sum of the +inf and -inf halves: two independent runs
+        !> sharing the same transformed interval, each with its own sign, summed.
         subroutine qagiu_core()
             type(integrate_result_t) :: res2
             type(integrate_epstab_t) :: eps2
@@ -402,9 +394,7 @@ contains
 
     end subroutine integrate_qagiu
 
-    ! ------------------------------------------------------------------
-    ! Flat wrapper: finite interval, owns its own workspace and result.
-    ! ------------------------------------------------------------------
+    !> Flat wrapper: finite interval, owns its own workspace and result.
     subroutine integrate(f, a, b, value, status, epsabs, epsrel, key, ctx)
         procedure(integrate_integrand_t)     :: f
         real(dp),               intent(in)    :: a, b
@@ -428,10 +418,10 @@ contains
         value = result%value
     end subroutine integrate
 
-    ! Analytical differentiation under a fixed-bound integral:
-    !   d/dp integral_a^b f(x,p) dx = integral_a^b (df/dp)(x,p) dx.
-    ! The caller supplies the contracted integrand tangent. Bounds are inactive;
-    ! moving-boundary terms belong to separate interfaces.
+    !> Analytical differentiation under a fixed-bound integral:
+    !>   d/dp integral_a^b f(x,p) dx = integral_a^b (df/dp)(x,p) dx.
+    !> The caller supplies the contracted integrand tangent. Bounds are inactive;
+    !> moving-boundary terms belong to separate interfaces.
     subroutine integrate_fixed_jvp(dfdp, a, b, di_dp, status, epsabs, epsrel, &
             key, ctx)
         procedure(integrate_integrand_t) :: dfdp
@@ -445,8 +435,8 @@ contains
         call integrate(dfdp, a, b, di_dp, status, epsabs, epsrel, key, ctx)
     end subroutine integrate_fixed_jvp
 
-    ! Leibniz rule with an active lower bound and inactive upper bound:
-    !   dI = integral_a^b df/dp dx - f(a,p) da/dp.
+    !> Leibniz rule with an active lower bound and inactive upper bound:
+    !>   dI = integral_a^b df/dp dx - f(a,p) da/dp.
     subroutine integrate_moving_lower_jvp(f, dfdp, a, b, da_dp, di_dp, &
             status, epsabs, epsrel, key, ctx)
         procedure(integrate_integrand_t) :: f, dfdp
@@ -462,8 +452,8 @@ contains
         if (status%code == FORTNUM_OK) di_dp = di_dp - f(a, ctx)*da_dp
     end subroutine integrate_moving_lower_jvp
 
-    ! Leibniz rule with an inactive lower bound and active upper bound:
-    !   dI = integral_a^b df/dp dx + f(b,p) db/dp.
+    !> Leibniz rule with an inactive lower bound and active upper bound:
+    !>   dI = integral_a^b df/dp dx + f(b,p) db/dp.
     subroutine integrate_moving_upper_jvp(f, dfdp, a, b, db_dp, di_dp, &
             status, epsabs, epsrel, key, ctx)
         procedure(integrate_integrand_t) :: f, dfdp
@@ -479,39 +469,37 @@ contains
         if (status%code == FORTNUM_OK) di_dp = di_dp + f(b, ctx)*db_dp
     end subroutine integrate_moving_upper_jvp
 
-    ! ------------------------------------------------------------------
-    ! integrate_qag_jvp: forward-mode product for the trace_rule policy
-    ! (ad.md sections 1, 4). The primal froze an accepted subdivision into
-    ! `result`; the integral is then the fixed weighted sum of GK panel values
-    !   I(p) = sum_panels  integral_{sub_a..sub_b}  f(x, p) dx.
-    ! Differentiating at that frozen subdivision and pushing d/dp inside each
-    ! panel integral gives
-    !   dI/dp = sum_panels  integral_{sub_a..sub_b}  (df/dp)(x) dx,
-    ! i.e. re-evaluate the SAME per-panel GK rule (same key, same frozen nodes)
-    ! on the tangent integrand df/dp. dfdp is the directional derivative of the
-    ! integrand along the parameter direction; for a vector parameter the caller
-    ! supplies the contraction (df/dp).v as dfdp and gets the scalar dI/dp.v.
-    !
-    ! Active argument: dfdp (the integrand tangent). Inactive: the frozen trace
-    ! (sub_a/sub_b/key/nsub) and the status side channel (ad.md section 3).
-    !
-    ! Status: the derivative is meaningful only on the trace the primal accepted.
-    ! If the recorded primal status is not FORTNUM_OK (e.g. the bad-integrand
-    ! code-3 path, where a perturbation would move or collapse a panel boundary),
-    ! the frozen subdivision is not a valid linearization point and this reports
-    ! the same non-smooth/failure status without computing a product. This reuses
-    ! the existing status path (set_driver_status); no new code class.
-    !
-    ! VJP/grad: I(p) is scalar, so the reverse product is the same scalar
-    ! sensitivity. integrate_qag_grad would equal integrate_qag_jvp with the
-    ! identity tangent on the active parameter, and a VJP with a scalar seed u
-    ! is u*dI/dp. Both are one scalar quadrature over the frozen trace, so a
-    ! separate reverse entry adds no information over the forward product for a
-    ! scalar output; the forward routine is the single derivative surface. An
-    ! HVP needs the integrand's second parameter derivative d2f/dp2 on the frozen
-    ! trace (same quadrature, second-order tangent); it is deferred until a
-    ! second-order integrand-tangent contract exists (ad.md section 6, additive).
-    ! ------------------------------------------------------------------
+    !> Forward-mode product for the recorded-trace policy
+    !>. The primal froze an accepted subdivision into
+    !> `result`; the integral is then the fixed weighted sum of GK panel values
+    !>   I(p) = sum_panels integral_{sub_a..sub_b} f(x, p) dx.
+    !> Differentiating at that frozen subdivision and pushing d/dp inside each
+    !> panel integral gives
+    !>   dI/dp = sum_panels integral_{sub_a..sub_b} (df/dp)(x) dx,
+    !> i.e. re-evaluate the SAME per-panel GK rule (same key, same frozen nodes)
+    !> on the tangent integrand df/dp. dfdp is the directional derivative of the
+    !> integrand along the parameter direction; for a vector parameter the caller
+    !> supplies the contraction (df/dp).v as dfdp and gets the scalar dI/dp.v.
+    !>
+    !> Active argument: dfdp (the integrand tangent). Inactive: the frozen trace
+    !> (sub_a/sub_b/key/nsub) and the status side channel.
+    !>
+    !> Status: the derivative is meaningful only on the trace the primal accepted.
+    !> If the recorded primal status is not FORTNUM_OK (e.g. the bad-integrand
+    !> code-3 path, where a perturbation would move or collapse a panel boundary),
+    !> the frozen subdivision is not a valid linearization point and this reports
+    !> the same non-smooth/failure status without computing a product. This reuses
+    !> the existing status path (set_driver_status); no new code class.
+    !>
+    !> VJP/grad: I(p) is scalar, so the reverse product is the same scalar
+    !> sensitivity. integrate_qag_grad would equal integrate_qag_jvp with the
+    !> identity tangent on the active parameter, and a VJP with a scalar seed u
+    !> is u*dI/dp. Both are one scalar quadrature over the frozen trace, so a
+    !> separate reverse entry adds no information over the forward product for a
+    !> scalar output; the forward routine is the single derivative surface. An
+    !> HVP needs the integrand's second parameter derivative d2f/dp2 on the frozen
+    !> trace (same quadrature, second-order tangent); it is deferred until a
+    !> second-order integrand-tangent contract exists.
     subroutine integrate_qag_jvp(dfdp, result, di_dp, status, ctx)
         procedure(integrate_integrand_t)        :: dfdp
         type(integrate_result_t),  intent(in)    :: result
@@ -527,15 +515,13 @@ contains
 
     end subroutine integrate_qag_jvp
 
-    ! ------------------------------------------------------------------
-    ! integrate_qags_jvp: same frozen-trace forward product for the QAGS path.
-    ! QAGS bisects and extrapolates, but the trace_rule derivative is taken at
-    ! the accepted subdivision the primal froze into `result`; re-walking those
-    ! panels and quadraturing df/dp on each with the recorded GK rule gives
-    ! dI/dp (ad.md sections 1, 4). Active argument: dfdp. The extrapolated
-    ! primal value does not change the per-panel tangent sum: dI/dp is the
-    ! direct sum over the frozen panels.
-    ! ------------------------------------------------------------------
+    !> Same frozen-trace forward product for the QAGS path.
+    !> QAGS bisects and extrapolates, but the recorded-trace derivative is taken at
+    !> the accepted subdivision the primal froze into `result`; re-walking those
+    !> panels and quadraturing df/dp on each with the recorded GK rule gives
+    !> dI/dp. Active argument: dfdp. The extrapolated
+    !> primal value does not change the per-panel tangent sum: dI/dp is the
+    !> direct sum over the frozen panels.
     subroutine integrate_qags_jvp(dfdp, result, di_dp, status, ctx)
         procedure(integrate_integrand_t)        :: dfdp
         type(integrate_result_t),  intent(in)    :: result
@@ -551,12 +537,10 @@ contains
 
     end subroutine integrate_qags_jvp
 
-    ! ------------------------------------------------------------------
-    ! integrate_qagp_jvp: frozen-trace forward product for the QAGP path. The
-    ! user break points are already baked into the accepted subdivision the
-    ! primal recorded, so the derivative is the same per-panel tangent sum over
-    ! `result` as the QAGS path (ad.md sections 1, 4). Active argument: dfdp.
-    ! ------------------------------------------------------------------
+    !> Frozen-trace forward product for the QAGP path. The
+    !> user break points are already baked into the accepted subdivision the
+    !> primal recorded, so the derivative is the same per-panel tangent sum over
+    !> `result` as the QAGS path. Active argument: dfdp.
     subroutine integrate_qagp_jvp(dfdp, result, di_dp, status, ctx)
         procedure(integrate_integrand_t)        :: dfdp
         type(integrate_result_t),  intent(in)    :: result
@@ -572,19 +556,17 @@ contains
 
     end subroutine integrate_qagp_jvp
 
-    ! ------------------------------------------------------------------
-    ! integrate_qagiu_jvp: frozen-trace forward product for the semi-infinite
-    ! QAGIU path. The recorded subdivision lives in the transformed variable
-    ! t in (0,1] with x = bound + sgn*(1-t)/t and dx = dt/t**2 (the same dqagi
-    ! transform the primal used). The transform is parameter-independent, so
-    !   dI/dp = sum_panels  integral_{sub_a..sub_b} (df/dp)(x(t)) / t**2 dt,
-    ! the frozen-panel tangent sum with the Jacobian folded into the wrapper
-    ! (ad.md sections 1, 4). Active argument: dfdp. Inactive: bound, inf.
-    !
-    ! inf = +2 runs two semi-infinite halves but `result` freezes only one of
-    ! them, so its trace cannot reconstruct the full derivative; that case is
-    ! reported as a domain error rather than a wrong product.
-    ! ------------------------------------------------------------------
+    !> Frozen-trace forward product for the semi-infinite
+    !> QAGIU path. The recorded subdivision lives in the transformed variable
+    !> t in (0,1] with x = bound + sgn*(1-t)/t and dx = dt/t**2 (the same dqagi
+    !> transform the primal used). The transform is parameter-independent, so
+    !>   dI/dp = sum_panels integral_{sub_a..sub_b} (df/dp)(x(t)) / t**2 dt,
+    !> the frozen-panel tangent sum with the Jacobian folded into the wrapper
+    !>. Active argument: dfdp. Inactive: bound, inf.
+    !>
+    !> inf = +2 runs two semi-infinite halves but `result` freezes only one of
+    !> them, so its trace cannot reconstruct the full derivative; that case is
+    !> reported as a domain error rather than a wrong product.
     subroutine integrate_qagiu_jvp(dfdp, bound, inf, result, di_dp, status, ctx)
         procedure(integrate_integrand_t)        :: dfdp
         real(dp),                  intent(in)    , target :: bound
@@ -616,15 +598,13 @@ contains
 
     end subroutine integrate_qagiu_jvp
 
-    ! ------------------------------------------------------------------
-    ! Frozen-trace forward product shared by the QAG/QAGS/QAGP/QAGIU JVPs. The
-    ! primal froze an accepted subdivision into `result`; the integral is the
-    ! fixed weighted sum of GK panel values, so dI/dp re-applies the recorded
-    ! per-panel GK rule (result%key) to the supplied tangent panel kernel and
-    ! sums:  dI/dp = sum_panels GK_key[ tangent ]_{sub_a..sub_b}. A non-OK
-    ! recorded primal status means the frozen subdivision is not a valid
-    ! linearization point; propagate it without forming a product.
-    ! ------------------------------------------------------------------
+    !> Frozen-trace forward product shared by the QAG/QAGS/QAGP/QAGIU JVPs. The
+    !> primal froze an accepted subdivision into `result`; the integral is the
+    !> fixed weighted sum of GK panel values, so dI/dp re-applies the recorded
+    !> per-panel GK rule (result%key) to the supplied tangent panel kernel and
+    !> sums: dI/dp = sum_panels GK_key[ tangent ]_{sub_a..sub_b}. A non-OK
+    !> recorded primal status means the frozen subdivision is not a valid
+    !> linearization point; propagate it without forming a product.
     subroutine jvp_walk_trace(tangent, result, di_dp, status)
         class(gk_function_t), intent(in)                :: tangent
         type(integrate_result_t),  intent(in)    :: result
@@ -665,9 +645,7 @@ contains
         end do
     end subroutine jvp_walk_trace
 
-    ! ==================================================================
-    ! Shared globally adaptive driver with an explicit integrand object.
-    ! ==================================================================
+    !> Shared globally adaptive driver with an explicit integrand object.
     subroutine driver(panel_f, a, b, epsabs, epsrel, key, limit, use_eps, &
             ws, epstab, result, status)
         class(gk_function_t), intent(in)               :: panel_f
@@ -723,13 +701,11 @@ contains
             neval_panel, area, errsum, ws, epstab, result, status)
     end subroutine driver
 
-    ! ==================================================================
-    ! Same globally adaptive driver, but the work stack is pre-seeded with a
-    ! supplied subdivision (QAGP break points). The caller fills ws%a/ws%b for
-    ! npan panels and marks the break-seeded ones in ws%ndin; this evaluates the
-    ! GK pair on each seed panel, then runs the shared adaptive loop. use_eps is
-    ! always true here (QAGP rides the QAGS extrapolation machinery).
-    ! ==================================================================
+    !> Same globally adaptive driver, but the work stack is pre-seeded with a
+    !> supplied subdivision (QAGP break points). The caller fills ws%a/ws%b for
+    !> npan panels and marks the break-seeded ones in ws%ndin; this evaluates the
+    !> GK pair on each seed panel, then runs the shared adaptive loop. use_eps is
+    !> always true here (QAGP rides the QAGS extrapolation machinery).
     subroutine driver_seeded(panel_f, key, epsabs, epsrel, limit, npan, &
             ws, epstab, result, status)
         class(gk_function_t), intent(in)               :: panel_f
@@ -789,22 +765,20 @@ contains
             neval_panel, area, errsum, ws, epstab, result, status)
     end subroutine driver_seeded
 
-    ! ==================================================================
-    ! Shared bisection loop. Both seed paths hand off here after the work stack
-    ! holds at least one panel and the single-panel acceptance test (if any) has
-    ! passed. Owns the worst-panel pop, the GK re-evaluation on the two halves,
-    ! the roundoff/limit detectors, the optional epsilon extrapolation, and the
-    ! final value choice between direct sum and extrapolated value.
-    ! ==================================================================
-    ! Port of QUADPACK's globally adaptive driver. use_eps=.false. is the QAG
-    ! path: no extrapolation, bisect iord(1) each step. use_eps=.true. is
-    ! QAGS/QAGP/QAGIU: the dqagpe level/levmax/erlarg/ertest/extrap/noext/nrmax
-    ! machinery drives the Wynn-epsilon table (qelg) only at the label-140 gate.
-    ! The extrapolation gate keys on subdivision DEPTH (level vs levmax), not
-    ! interval length, so the two halves of a symmetric break-point singularity
-    ! reach equal depth before extrapolating and the area sequence stays
-    ! geometric for the epsilon table; a length gate stalls on a one-sided
-    ! descent. The per-panel GK rule (gk_apply) and frozen-trace are unchanged.
+    !> Shared bisection loop. Both seed paths hand off here after the work stack
+    !> holds at least one panel and the single-panel acceptance test (if any) has
+    !> passed. Owns the worst-panel pop, the GK re-evaluation on the two halves,
+    !> the roundoff/limit detectors, the optional epsilon extrapolation, and the
+    !> final value choice between direct sum and extrapolated value.
+    !> Port of QUADPACK's globally adaptive driver. use_eps=.false. is the QAG
+    !> path: no extrapolation, bisect iord(1) each step. use_eps=.true. is
+    !> QAGS/QAGP/QAGIU: the dqagpe level/levmax/erlarg/ertest/extrap/noext/nrmax
+    !> machinery drives the Wynn-epsilon table (qelg) only at the label-140 gate.
+    !> The extrapolation gate keys on subdivision DEPTH (level vs levmax), not
+    !> interval length, so the two halves of a symmetric break-point singularity
+    !> reach equal depth before extrapolating and the area sequence stays
+    !> geometric for the epsilon table; a length gate stalls on a one-sided
+    !> descent. The per-panel GK rule (gk_apply) and frozen-trace are unchanged.
     subroutine adapt_loop(panel_f, key, epsabs, epsrel, limit, use_eps, &
             neval_panel, area, errsum, ws, epstab, result, status)
         class(gk_function_t), intent(in)               :: panel_f
@@ -1070,7 +1044,7 @@ contains
         end select
     end function panel_neval
 
-    ! Reject invalid input before any panel runs (ADR section 4.1).
+    !> Reject invalid input before any panel runs.
     logical function valid_finite(a, b, epsabs, epsrel, limit, key, status)
         real(dp),               intent(in)  :: a, b, epsabs, epsrel
         integer,                intent(in)  :: limit, key
@@ -1101,8 +1075,8 @@ contains
         valid_finite = .true.
     end function valid_finite
 
-    ! Allocate the work-stack columns once when the capacity changes; reuse
-    ! otherwise. No allocation in the bisection loop (ADR section 3.1).
+    !> Allocate the work-stack columns once when the capacity changes; reuse
+    !> otherwise. No allocation in the bisection loop.
     subroutine ensure_workspace(ws, limit)
         type(integrate_workspace_t), intent(inout) :: ws
         integer,                     intent(in)    :: limit
@@ -1132,11 +1106,11 @@ contains
         epstab%nres   = 0
     end subroutine reset_epstab
 
-    ! Build a full descending ordering of iord(1..last) by error estimate
-    ! (largest first), with the lowest-index tie-break QUADPACK's incremental
-    ! dqpsrt also produces. Used to initialize iord before the adaptive loop
-    ! (the seeded QAGP path and the single-panel QAGS path), where the loop then
-    ! maintains the ordering incrementally via dqpsrt. nrmax is reset to 1.
+    !> Build a full descending ordering of iord(1..last) by error estimate
+    !> (largest first), with the lowest-index tie-break QUADPACK's incremental
+    !> dqpsrt also produces. Used to initialize iord before the adaptive loop
+    !> (the seeded QAGP path and the single-panel QAGS path), where the loop then
+    !> maintains the ordering incrementally via dqpsrt. nrmax is reset to 1.
     subroutine reorder(ws)
         type(integrate_workspace_t), intent(inout) :: ws
         integer  :: i, j, k
@@ -1162,11 +1136,11 @@ contains
         end do
     end subroutine reorder
 
-    ! Incremental QUADPACK dqpsrt (Netlib dqpsrt.f): after one bisection the two
-    ! new error estimates sit at ws%e(maxerr) and ws%e(last); reinsert them so
-    ! iord stays a descending pointer list and return the nrmax-th largest in
-    ! maxerr/ermax. limit bounds the maintained-order length exactly as dqagse
-    ! expects (k = last if last<=limit/2+2, else limit+1-last).
+    !> Incremental QUADPACK dqpsrt (Netlib dqpsrt.f): after one bisection the two
+    !> new error estimates sit at ws%e(maxerr) and ws%e(last); reinsert them so
+    !> iord stays a descending pointer list and return the nrmax-th largest in
+    !> maxerr/ermax. limit bounds the maintained-order length exactly as dqagse
+    !> expects (k = last if last<=limit/2+2, else limit+1-last).
     subroutine dqpsrt(ws, limit, maxerr, ermax, nrmax)
         type(integrate_workspace_t), intent(inout) :: ws
         integer,                     intent(in)    :: limit
@@ -1264,8 +1238,8 @@ contains
         end select
     end subroutine set_driver_status
 
-    ! Copy the work stack into the result trace in interval (left-to-right)
-    ! order; this is the frozen trace_rule subdivision (ADR section 3.3).
+    !> Copy the work stack into the result trace in interval (left-to-right)
+    !> order; this is the frozen recorded-trace subdivision.
     subroutine finalize(ws, result, area, errsum, extrapolated, eps_value)
         type(integrate_workspace_t), intent(in)    :: ws
         type(integrate_result_t),    intent(inout) :: result
@@ -1339,14 +1313,14 @@ contains
             end if
         end subroutine ensure_trace
 
-        ! ---- Wynn epsilon extrapolation: faithful port of QUADPACK dqelg. ----
-        !
-        ! epstab%n counts the elements in column one of the epsilon table; the
-        ! caller appends the new partial sum at epstab%tab(n) before calling. This
-        ! updates epstab%tab in place (the two lower diagonals, numbered from the
-        ! right corner), advances nres/res3la, and returns the best approximation
-        ! reseps and its error estimate abseps. epstab%result/%abserr cache the best
-        ! reseps/abseps seen, which the driver compares against on each call.
+        !> ---- Wynn epsilon extrapolation: faithful port of QUADPACK dqelg. ----
+        !>
+        !> epstab%n counts the elements in column one of the epsilon table; the
+        !> caller appends the new partial sum at epstab%tab(n) before calling. This
+        !> updates epstab%tab in place (the two lower diagonals, numbered from the
+        !> right corner), advances nres/res3la, and returns the best approximation
+        !> reseps and its error estimate abseps. epstab%result/%abserr cache the best
+        !> reseps/abseps seen, which the driver compares against on each call.
         subroutine qelg(epstab, reseps, abseps)
             type(integrate_epstab_t), intent(inout) :: epstab
             real(dp),                 intent(out)   :: reseps, abseps

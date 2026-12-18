@@ -7,6 +7,7 @@ program gen_inverse_products
         operation_count_t, KERNEL_SUBROUTINE
     use fortsym_engine, only: engine_result_t
     use fortsym_engine_symengine, only: symengine_engine_t, make_symengine_engine
+    use fortnum_codegen_readback, only: verified
     use fortnum_codegen_provenance, only: codegen_log, codegen_log_count, &
         fortsym_revision, generated_path, cost_block_text, insert_cost_block
     implicit none
@@ -118,6 +119,7 @@ contains
         if (ios /= 0) error stop "cannot write "//path
         code = chars(emit_kernel(roots, spec))
         code = insert_cost_block(code, cost_block_text(symbolic, roots))
+        code = verified(code, spec, roots)
         write (unit, "(a)") code(:len(code) - 1)
         close (unit)
 

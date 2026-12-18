@@ -3,6 +3,7 @@ program gen_jacobi_recurrence
         operator(-), operator(/), sym
     use fortsym_kernel, only: emit_kernel, kernel_spec_t, KERNEL_SUBROUTINE
     use fortsym_string, only: chars, str, str_t, words
+    use fortnum_codegen_readback, only: verified
     use fortnum_codegen_provenance, only: codegen_log, fortsym_revision, &
         generated_path, cost_block_text, insert_cost_block
     implicit none
@@ -68,6 +69,7 @@ program gen_jacobi_recurrence
     if (ios /= 0) error stop "cannot write "//filename
     code = chars(emit_kernel(roots(:1), spec))
     code = insert_cost_block(code, cost_block_text(roots(:1), roots(:1)))
+    code = verified(code, spec, roots(:1))
     write (unit, "(a)") code(:len(code) - 1)
     close (unit)
     call codegen_log("wrote "//filename)
@@ -89,6 +91,7 @@ program gen_jacobi_recurrence
     if (ios /= 0) error stop "cannot write "//filename
     code = chars(emit_kernel(roots(:1), spec))
     code = insert_cost_block(code, cost_block_text(roots(:1), roots(:1)))
+    code = verified(code, spec, roots(:1))
     write (unit, "(a)") code(:len(code) - 1)
     close (unit)
     call codegen_log("wrote "//filename)
@@ -121,6 +124,7 @@ program gen_jacobi_recurrence
     if (ios /= 0) error stop "cannot write "//filename
     code = chars(emit_kernel(roots(:3), spec))
     code = insert_cost_block(code, cost_block_text(roots(:3), roots(:3)))
+    code = verified(code, spec, roots(:3))
     write (unit, "(a)") code(:len(code) - 1)
     close (unit)
     call codegen_log("wrote "//filename)
@@ -155,6 +159,7 @@ program gen_jacobi_recurrence
     if (ios /= 0) error stop "cannot write "//filename
     code = chars(emit_kernel(roots, spec))
     code = insert_cost_block(code, cost_block_text(roots, roots))
+    code = verified(code, spec, roots)
     write (unit, "(a)") code(:len(code) - 1)
     close (unit)
     call codegen_log("wrote "//filename)

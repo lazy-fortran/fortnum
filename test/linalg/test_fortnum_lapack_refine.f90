@@ -15,6 +15,7 @@ program test_fortnum_lapack_refine
     call expert(30, .false.)
     call expert(30, .true.)
     call nearly_singular()
+    call expert_contract()
     print '(a)', 'condition estimates, refinement and DGESVX behave as LAPACK'
 
 contains
@@ -141,7 +142,7 @@ contains
         integer, intent(in) :: n
         logical, intent(in) :: scaled
         real(dp) :: a(n, n), a0(n, n), af(n, n), b(n, 1), b0(n, 1), x(n, 1), r(n), c(n), ferr(1), berr(1)
-        real(dp) :: work(4*n), rcond
+        real(dp) :: work(4*n), rcond, umax
         real(qp) :: exact(n, 1), t
         integer :: ipiv(n), info, iwork(n), i
         character :: equed
@@ -163,7 +164,12 @@ contains
         if (.not. scaled) call require(equed == 'N', 'dgesvx leaves a balanced matrix alone')
         t = maxval(abs(real(x(:, 1), qp) - exact(:, 1)))/maxval(abs(exact(:, 1)))
         call require(t <= ferr(1) .and. ferr(1) < 1e-6_dp, 'dgesvx forward bound')
-        call require(work(1) > 0 .and. work(1) <= 1 + 1e-12_dp, 'dgesvx pivot growth')
+        umax = 0
+        do i = 1, n
+            umax = max(umax, maxval(abs(af(1:i, i))))
+        end do
+        call require(abs(work(1) - maxval(abs(a))/umax) <= 4*epsilon(1.0_dp)*work(1), &
+            'dgesvx pivot growth')
         ! reuse: fact F with the same equilibration and factors
         b = b0
         call fortnum_dgesvx('F', 'N', n, 1, a, n, af, n, ipiv, equed, r, c, b, n, x, n, &
@@ -171,6 +177,33 @@ contains
         t = maxval(abs(real(x(:, 1), qp) - exact(:, 1)))/maxval(abs(exact(:, 1)))
         call require(info == 0 .and. t <= ferr(1), 'dgesvx with given factors')
     end subroutine expert
+
+    ! LAPACK's contract for DGESVX: work(1) = max|A| / max|U| over all
+    ! entries, and non-positive scale factors are illegal arguments 11 and 12.
+    ! For A = [1 1; 1/2 2] no rows are exchanged, U = [1 1; 0 3/2], and the
+    ! growth is 2 / (3/2) = 4/3, while the smallest ratio per column is 1.
+    subroutine expert_contract()
+        real(dp) :: a(2, 2), af(2, 2), b(2, 1), x(2, 1), r(2), c(2), ferr(1), berr(1)
+        real(dp) :: work(8), rcond
+        integer :: ipiv(2), iwork(2), info
+        character :: equed
+        a = reshape([1.0_dp, 0.5_dp, 1.0_dp, 2.0_dp], [2, 2])
+        b(:, 1) = [1.0_dp, 1.0_dp]
+        call fortnum_dgesvx('N', 'N', 2, 1, a, 2, af, 2, ipiv, equed, r, c, b, 2, x, 2, &
+            rcond, ferr, berr, work, iwork, info)
+        call require(info == 0 .and. abs(work(1) - 4.0_dp/3) <= 4*epsilon(1.0_dp), &
+            'dgesvx reciprocal pivot growth is max|A| / max|U|')
+        equed = 'R'
+        r = [1.0_dp, 0.0_dp]
+        call fortnum_dgesvx('F', 'N', 2, 1, a, 2, af, 2, ipiv, equed, r, c, b, 2, x, 2, &
+            rcond, ferr, berr, work, iwork, info)
+        call require(info == -11, 'dgesvx rejects a zero row scale')
+        equed = 'C'
+        c = [-1.0_dp, 1.0_dp]
+        call fortnum_dgesvx('F', 'N', 2, 1, a, 2, af, 2, ipiv, equed, r, c, b, 2, x, 2, &
+            rcond, ferr, berr, work, iwork, info)
+        call require(info == -12, 'dgesvx rejects a negative column scale')
+    end subroutine expert_contract
 
     subroutine nearly_singular()
         real(dp) :: a(3, 3), af(3, 3), b(3, 1), x(3, 1), r(3), c(3), ferr(1), berr(1), work(12), rcond

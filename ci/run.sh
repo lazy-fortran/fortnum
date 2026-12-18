@@ -93,7 +93,7 @@ cmake -S . -B build-generated -G Ninja \
   -DFORTNUM_BUILD_EXAMPLES=OFF \
   -DFORTNUM_CHECK_GENERATED=ON
 ctest --test-dir build-generated --output-on-failure \
-  -R generated_sources_current
+  -R 'generated_sources_(current|readback)'
 
     )
     load_job_environment

@@ -16,6 +16,11 @@ program gen_dop853_tableau
         quad_text, quad_sub
     use dop853_construction, only: rk_dp8_t, rk_dormand_prince_8, &
         rk_dp8_error_weights, RK_DP8_OK, RK_DP8_STAGES
+    use fortsym_string, only: str, str_t, chars
+    use fortsym_expr, only: expr_t, real_expr
+    use fortsym_kernel_emit, only: emit_table
+    use fortnum_codegen_rounding, only: certify_rounding, nearest_double
+    use fortnum_codegen_readback, only: verify_emitted_table, record_checks
     use fortnum_codegen_provenance, only: codegen_log, generated_path, cost_block_text, insert_cost_block
     implicit none
 
@@ -27,7 +32,7 @@ program gen_dop853_tableau
     type(quadratic_t) :: e5(RK_DP8_STAGES), e3(RK_DP8_STAGES)
     integer :: status, unit, ios, i, j
     logical :: ok
-    character(:), allocatable :: path
+    character(:), allocatable :: path, message
 
     call rk_dormand_prince_8(rat("1/4"), rat("4/13"), rat("3/5"), rat("6/7"), &
                              tableau, status)
@@ -119,6 +124,13 @@ program gen_dop853_tableau
 
     write (unit, "(a)") "end module fortnum_dop853_tableau"
     close (unit)
+    call verify_emitted_table(path, "dop853_c", doubles(tableau%c))
+    call verify_emitted_table(path, "dop853_b", doubles(tableau%b))
+    call verify_emitted_table(path, "dop853_a", doubles(reshape(tableau%a, [size(tableau%a)])))
+    call verify_emitted_table(path, "dop853_e5", doubles(e5))
+    call verify_emitted_table(path, "dop853_e3", doubles(e3))
+    call record_checks(path, [str("dop853_c"), str("dop853_b"), str("dop853_a"), &
+        str("dop853_e5"), str("dop853_e3")], rounded=.true.)
     call codegen_log("wrote "//path)
 
 contains
@@ -147,67 +159,70 @@ contains
         if (.not. s) error stop "DOP853: bad free node "//text
     end function rat
 
+    !> One rank-one table through fortsym's typed table emitter, with the
+    !> exact field element of each constant in its comment.
     subroutine emit_vector(unit, name, values)
         integer, intent(in) :: unit
         character(*), intent(in) :: name
         type(quadratic_t), intent(in) :: values(:)
+        type(expr_t) :: rounded(size(values))
+        character(len=80) :: comments(size(values))
         integer :: k
 
-        write (unit, "(a)") "    real(dp), parameter :: "//name// &
-            "(DOP853_STAGES) = [ &"
         do k = 1, size(values)
-            call emit_entry(unit, values(k), k == size(values), "        ")
+            rounded(k) = real_expr(double(values(k)))
+            comments(k) = quad_text(values(k))
+            call certify_rounding(quad_text(values(k)), double(values(k)), name)
         end do
-        write (unit, "(a)") "        ]"
-        write (unit, "(a)") ""
+        call write_table(unit, emit_table(name, rounded, "real(dp)", comments, ok, message))
     end subroutine emit_vector
 
+    !> The rank-two table in column-major order, as Fortran stores it.
     subroutine emit_matrix(unit, name, values)
         integer, intent(in) :: unit
         character(*), intent(in) :: name
         type(quadratic_t), intent(in) :: values(:, :)
-        integer :: r, c, n
+        type(expr_t) :: rounded(size(values, 1), size(values, 2))
+        character(len=80) :: comments(size(values, 1), size(values, 2))
+        integer :: r, c
 
-        n = size(values, 1)
-        write (unit, "(a)") "    !> a(i, j) in row-major reading order, so the"
-        write (unit, "(a)") "    !> literal below matches the tableau layout."
-        write (unit, "(a)") "    real(dp), parameter :: "//name// &
-            "(DOP853_STAGES, DOP853_STAGES) = transpose(reshape([ &"
-        do r = 1, n
-            do c = 1, n
-                call emit_entry(unit, values(r, c), r == n .and. c == n, &
-                                "        ")
+        do c = 1, size(values, 2)
+            do r = 1, size(values, 1)
+                rounded(r, c) = real_expr(double(values(r, c)))
+                comments(r, c) = quad_text(values(r, c))
+                call certify_rounding(quad_text(values(r, c)), double(values(r, c)), name)
             end do
         end do
-        write (unit, "(a)") "        ], [DOP853_STAGES, DOP853_STAGES]))"
-        write (unit, "(a)") ""
+        call write_table(unit, emit_table(name, rounded, "real(dp)", comments, ok, message))
     end subroutine emit_matrix
 
-    !> One constant, with the exact field element it came from in a comment.
-    subroutine emit_entry(unit, value, last, indent)
+    subroutine write_table(unit, table)
         integer, intent(in) :: unit
-        type(quadratic_t), intent(in) :: value
-        logical, intent(in) :: last
-        character(*), intent(in) :: indent
-        real(dp) :: rounded
-        logical :: s
-        character(len=40) :: text
-        character(len=2) :: tail
+        type(str_t), intent(in) :: table
 
-        rounded = quad_to_real(value, s)
-        if (.not. s) error stop "DOP853: coefficient is not representable"
-        ! 17 significant digits round-trip an IEEE double, and the field must
-        ! hold sign, digit, point, digits, E, exponent sign and three exponent
-        ! digits: 25 characters for a negative value.
-        write (text, "(es26.17e3)") rounded
-        if (last) then
-            tail = " "
-        else
-            tail = ", "
-        end if
-        write (unit, "(a)") indent//trim(adjustl(text))//"_dp"//trim(tail)// &
-            "&  ! "//quad_text(value)
-    end subroutine emit_entry
+        if (.not. ok) error stop "DOP853: "//message
+        write (unit, "(a)") chars(table)
+    end subroutine write_table
+
+    !> The correctly rounded double of an element of Q(sqrt 6). quad_to_real
+    !> evaluates a + b*sqrt(6) in binary64 and can miss by more than half an
+    !> ulp, as it does for c2.
+    function double(value) result(rounded)
+        type(quadratic_t), intent(in) :: value
+        real(dp) :: rounded
+
+        rounded = nearest_double(quad_text(value))
+    end function double
+
+    function doubles(values) result(rounded)
+        type(quadratic_t), intent(in) :: values(:)
+        real(dp) :: rounded(size(values))
+        integer :: k
+
+        do k = 1, size(values)
+            rounded(k) = double(values(k))
+        end do
+    end function doubles
 
     function revision() result(text)
         character(:), allocatable :: text

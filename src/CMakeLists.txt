@@ -28,6 +28,7 @@ target_sources(fortnum PRIVATE
     blas/fortnum_blas3.F90
     lapack/fortnum_lapack_lu.F90
     lapack/fortnum_lapack_chol.F90
+    lapack/fortnum_lapack_band_chol.f90
     lapack/fortnum_lapack_ldlt.f90
     lapack/fortnum_lapack_refine.f90
     lapack/fortnum_lapack_qr.F90
@@ -38,8 +39,11 @@ target_sources(fortnum PRIVATE
     lapack/fortnum_lapack_gsvd.f90
     lapack/fortnum_lapack_svd.f90
     lapack/fortnum_lapack_gtsv.f90
+    lapack/fortnum_lapack_hsein.f90
     blas/fortnum_blas_cpu.c
+    special/fortnum_special_lgamma.c
     generated/fortnum_dtile_avx2_8x6.c
+    generated/fortnum_dtrsm_avx2_8x6.c
     generated/fortnum_dtile_avx512_24x8.c
     generated/fortnum_dtile_neon_8x6.c
     generated/fortnum_dtile_avx2_8x6_c.c
@@ -67,12 +71,6 @@ target_sources(fortnum PRIVATE
     generated/fortnum_dtile_wasm_8x4_sc.c
     generated/fortnum_dtile_wasm_8x4_ba.c
     generated/fortnum_dtile_wasm_8x4_bc.c
-    generated/fortnum_mf_distance.f90
-    generated/fortnum_mf_covariance.f90
-    generated/fortnum_mf_autoregressive.f90
-    interp/fortnum_ar1.f90
-    interp/fortnum_multifidelity.f90
-    interp/fortnum_gaussian_constraints.f90
     ad/fortnum_active_vector.f90
     ad/fortnum_ad_interfaces.f90
     ad/fortnum_derivative_registry.f90
@@ -83,8 +81,6 @@ target_sources(fortnum PRIVATE
     fft/fortnum_fourier.f90
     fft/fortnum_fft8_kernel.f90
     fortnum_ad_backend.f90
-    fortnum_minimize.f90
-    fortnum_newton_mr.f90
     fortnum_kinds.f90
     fortnum_status.f90
     fortnum_version.f90
@@ -242,12 +238,14 @@ target_sources(fortnum PRIVATE
     interp/fortnum_polynomial.f90
     interp/fortnum_cubic_spline.f90
     interp/fortnum_periodize.f90
+    interp/fortnum_tensor_bspline.f90
     linalg/fortnum_bvls.f90
     linalg/fortnum_cholesky.f90
     linalg/fortnum_gram_factor.f90
     linalg/fortnum_psd_factor.f90
     linalg/fortnum_gsvd.f90
     linalg/fortnum_krylov.f90
+    linalg/fortnum_pseudospectra.f90
     linalg/fortnum_matrix_exponential.f90
     linalg/fortnum_parallel_vector.f90
     linalg/fortnum_symmetric_eigen.f90
@@ -276,12 +274,10 @@ target_sources(fortnum PRIVATE
     quadrature/fortnum_levin.f90
     quadrature/fortnum_quadrature.f90
     rng/fortnum_rng.f90
-    sampling/fortnum_nuts.f90
-    sampling/fortnum_psis.f90
     roots/fortnum_fixed_point.f90
-    roots/fortnum_homotopy.f90
     roots/fortnum_multiroot.f90
     roots/fortnum_multiroot_rc.f90
+    roots/fortnum_newton_krylov.f90
     roots/fortnum_roots.f90
     roots/fortnum_roots_complex.f90
     special/fortnum_special.f90
@@ -291,6 +287,7 @@ target_sources(fortnum PRIVATE
     special/fortnum_special_dawson.f90
     special/fortnum_special_erf_cbind.f90
     special/fortnum_special_faddeeva.f90
+    special/fortnum_special_lgamma.f90
     special/fortnum_special_gamma.f90
     special/fortnum_special_hypergeometric_1f1.f90
     special/fortnum_special_legendre.f90
@@ -319,6 +316,7 @@ target_sources(fortnum PRIVATE
 if(FORTNUM_HAVE_REAL128)
     target_sources(fortnum PRIVATE
         generated/fortnum_coulomb_series_kernel.f90
+        roots/fortnum_homotopy.f90
         special/fortnum_special_coulomb.f90
         verified/fortnum_cfft_rigorous.f90
         verified/fortnum_fseries.f90
@@ -367,7 +365,17 @@ endif()
 
 # fortnum's BLAS and LAPACK under the standard names (dgesv, ...), linked in
 # place of a system BLAS and LAPACK; the only one in WebAssembly builds.
-add_library(fortnum_lapack77 STATIC lapack77/fortnum_lapack77.f90)
+# The generated BLAS tiles are top-level __asm__. GCC's link-time optimisation
+# does not see symbols defined there, so an LTO build of a consumer (SIMPLE's
+# GNU Fast) left every kernel undefined at link time.
+if(CMAKE_C_COMPILER_ID STREQUAL "GNU")
+    file(GLOB FORTNUM_ASM_KERNELS ${CMAKE_CURRENT_SOURCE_DIR}/generated/*.c)
+    set_source_files_properties(${FORTNUM_ASM_KERNELS} PROPERTIES
+        COMPILE_OPTIONS "-fno-lto")
+endif()
+
+add_library(fortnum_lapack77 STATIC lapack77/fortnum_lapack77.f90
+    lapack77/fortnum_lapack77_checks.f90 lapack77/fortnum_xerbla.f90)
 target_link_libraries(fortnum_lapack77 PUBLIC fortnum)
 # C callers (SuperLU, SuiteSparse) pass no hidden lengths of the character
 # arguments; a sibling call from a wrapper would write the length into the

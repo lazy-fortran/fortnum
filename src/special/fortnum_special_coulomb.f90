@@ -1,4 +1,4 @@
-! Bounded, real l=0 Coulomb functions, DLMF 33.2 and 33.6.
+!> Bounded, real l=0 Coulomb functions, DLMF 33.2 and 33.6.
 module fortnum_special_coulomb
     use, intrinsic :: iso_fortran_env, only: dp => real64, qp => real128
     use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
@@ -28,10 +28,10 @@ contains
         end if
     end function
 
-    ! Derivatives fp,gp are with respect to rho. No unreported extrapolation:
-    ! supported domain |eta|<=30, 0<rho<=8, |eta*rho|<=2.
-    ! Internal binary128 summation suppresses cancellation of logarithmic terms.
-    ! Returned success is convergence/finite status, NOT a rigorous enclosure.
+    !> Derivatives fp,gp are with respect to rho. No unreported extrapolation:
+    !> supported domain |eta|<=30, 0<rho<=8, |eta*rho|<=2.
+    !> Internal binary128 summation suppresses cancellation of logarithmic terms.
+    !> Returned success is convergence/finite status, NOT a rigorous enclosure.
     pure subroutine coulomb_fg0(eta, rho, f, g, fp, gp, ok)
         real(dp), intent(in) :: eta, rho
         real(dp), intent(out) :: f, g, fp, gp

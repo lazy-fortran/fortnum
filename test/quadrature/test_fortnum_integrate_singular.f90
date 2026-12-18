@@ -1,64 +1,10 @@
-program test_fortnum_integrate_singular
-    ! Behavioral tests for the singular and infinite-interval variants:
-    ! QAGS endpoint singularities, QAGP interior break points, QAGIU half-line
-    ! and full-line transforms. Analytic integrals check value and the frozen
-    ! trace; status tests check the domain/break/convergence split that a #40
-    ! derivative product reads before differentiating at the subdivision.
-
-    use, intrinsic :: iso_fortran_env, only: dp => real64, error_unit
-    use fortnum_status, only: fortnum_status_t, status_ok, &
-        FORTNUM_OK, FORTNUM_DOMAIN_ERROR, &
-        FORTNUM_CONVERGENCE_ERROR
-    use fortnum_integrate, only: integrate_qags, integrate_qagp, &
-        integrate_qagiu, integrate_workspace_t, &
-        integrate_epstab_t, integrate_result_t
+module fortnum_integrate_singular_callbacks
+    ! Module procedures, not internal ones: Flang passes internal procedures through
+    ! stack trampolines, which macOS on arm64 cannot execute.
+    use, intrinsic :: iso_fortran_env, only: dp => real64
     implicit none
 
-    real(dp), parameter :: PI = 3.14159265358979323846264338327950288_dp
-    integer :: nfail
-
-    nfail = 0
-
-    call test_qags_inv_sqrt()
-    call test_qags_log()
-    call test_qagp_interior_singularity()
-    call test_qagp_two_kinks()
-    call test_qagp_empty_reduces_to_qags()
-    call test_qagp_break_on_endpoint_is_domain_error()
-    call test_qagiu_exp_decay()
-    call test_qagiu_lorentz_halfline()
-    call test_qagiu_lower_halfline()
-    call test_qagiu_doubly_infinite()
-    call test_qagiu_bad_inf_is_domain_error()
-    call test_trace_frozen_qagp()
-    call test_qags_extrapolation_matches_quadpack()
-
-    if (nfail > 0) then
-        write (error_unit, "(i0,a)") nfail, " test(s) failed"
-        stop 1
-    end if
-    write (*, "(a)") "fortnum_integrate_singular: all behavioral tests passed"
-
 contains
-
-    subroutine check(cond, name)
-        logical,      intent(in) :: cond
-        character(*), intent(in) :: name
-        if (.not. cond) then
-            nfail = nfail + 1
-            write (error_unit, "(a)") "FAIL: "//name
-        end if
-    end subroutine check
-
-    subroutine check_close(got, ref, tol, name)
-        real(dp),     intent(in) :: got, ref, tol
-        character(*), intent(in) :: name
-        if (.not. (abs(got - ref) <= tol)) then
-            nfail = nfail + 1
-            write (error_unit, "(a,3(a,es20.12e3))") "FAIL: "//name, &
-                "  got=", got, "  ref=", ref, "  diff=", abs(got - ref)
-        end if
-    end subroutine check_close
 
     function f_inv_sqrt(x, ctx) result(fx)
         real(dp), intent(in) :: x
@@ -118,6 +64,79 @@ contains
         real(dp) :: fx
         fx = exp(-x*x)
     end function f_gauss
+
+end module fortnum_integrate_singular_callbacks
+
+program test_fortnum_integrate_singular
+    ! Behavioral tests for the singular and infinite-interval variants:
+    ! QAGS endpoint singularities, QAGP interior break points, QAGIU half-line
+    ! and full-line transforms. Analytic integrals check value and the frozen
+    ! trace; status tests check the domain/break/convergence split that a #40
+    ! derivative product reads before differentiating at the subdivision.
+
+    use, intrinsic :: iso_fortran_env, only: dp => real64, error_unit
+    use fortnum_status, only: fortnum_status_t, status_ok, &
+        FORTNUM_OK, FORTNUM_DOMAIN_ERROR, &
+        FORTNUM_CONVERGENCE_ERROR
+    use fortnum_integrate, only: integrate_qags, integrate_qagp, &
+        integrate_qagiu, integrate_workspace_t, &
+        integrate_epstab_t, integrate_result_t
+    use fortnum_integrate_singular_callbacks, only: f_exp_decay, f_exp_grow, f_gauss, f_interior_sing, f_inv_sqrt, f_log, f_lorentz0, f_two_kinks
+    implicit none
+
+    real(dp), parameter :: PI = 3.14159265358979323846264338327950288_dp
+    integer :: nfail
+
+    nfail = 0
+
+    call test_qags_inv_sqrt()
+    call test_qags_log()
+    call test_qagp_interior_singularity()
+    call test_qagp_two_kinks()
+    call test_qagp_empty_reduces_to_qags()
+    call test_qagp_break_on_endpoint_is_domain_error()
+    call test_qagiu_exp_decay()
+    call test_qagiu_lorentz_halfline()
+    call test_qagiu_lower_halfline()
+    call test_qagiu_doubly_infinite()
+    call test_qagiu_bad_inf_is_domain_error()
+    call test_trace_frozen_qagp()
+    call test_qags_extrapolation_matches_quadpack()
+
+    if (nfail > 0) then
+        write (error_unit, "(i0,a)") nfail, " test(s) failed"
+        stop 1
+    end if
+    write (*, "(a)") "fortnum_integrate_singular: all behavioral tests passed"
+
+contains
+
+    subroutine check(cond, name)
+        logical,      intent(in) :: cond
+        character(*), intent(in) :: name
+        if (.not. cond) then
+            nfail = nfail + 1
+            write (error_unit, "(a)") "FAIL: "//name
+        end if
+    end subroutine check
+
+    subroutine check_close(got, ref, tol, name)
+        real(dp),     intent(in) :: got, ref, tol
+        character(*), intent(in) :: name
+        if (.not. (abs(got - ref) <= tol)) then
+            nfail = nfail + 1
+            write (error_unit, "(a,3(a,es20.12e3))") "FAIL: "//name, &
+                "  got=", got, "  ref=", ref, "  diff=", abs(got - ref)
+        end if
+    end subroutine check_close
+
+
+
+
+
+
+
+
 
     ! integral 1/sqrt(x) on [0,1] = 2.
     subroutine test_qags_inv_sqrt()

@@ -7,7 +7,7 @@
 # tree, but generators are contracted to different revisions through the
 # tools/codegen/fortsym*.lock files. The locks must lie on one line of
 # history; the build uses the newest of them. Provenance stays per file:
-# check_documentation.py asserts each generated kernel records the lock it is
+# check_documentation.sh asserts each generated kernel records the lock it is
 # contracted to, not the revision it was built against.
 set -euo pipefail
 

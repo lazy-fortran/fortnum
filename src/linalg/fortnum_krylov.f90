@@ -350,7 +350,7 @@ contains
         !! QR recurrence, Liu and Roosta): solution is x_{k-1},
         !! curvature_direction is M r_{k-1} and residual_norm is |r_{k-1}| from
         !! the recurrence.  For A x = -g at x = 0, M r_{k-1} is a descent
-        !! direction of nonpositive curvature (Newton-MR, fortnum_newton_mr).
+        !! direction of nonpositive curvature (Newton-MR in fortopt).
         !!
         !! A preconditioner with r^T M r < 0, or a non-finite operator or
         !! preconditioner output (the way a callback reports failure), is

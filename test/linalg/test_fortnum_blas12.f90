@@ -4,6 +4,7 @@ program test_fortnum_blas12
     ! the vector from its far end, as in reference BLAS).
     use fortnum_kinds, only: dp, sp
     use fortnum_blas12
+    use, intrinsic :: ieee_arithmetic, only: ieee_value, ieee_positive_inf
     implicit none
     integer, parameter :: qp = selected_real_kind(33, 4931)
     real(qp), parameter :: tol = 64*real(epsilon(1.0_dp), qp)
@@ -22,6 +23,7 @@ program test_fortnum_blas12
         do iy = 1, 4
             call matrix_vector(7, 5, incs(ix), incs(iy))
             call matrix_vector(1, 9, incs(ix), incs(iy))
+            call matrix_vector(13, 11, incs(ix), incs(iy))
         end do
     end do
     print '(a)', 'level-1 and level-2 BLAS match quad precision'
@@ -138,6 +140,16 @@ contains
         z = [(3.0_dp, 4.0_dp), (0.0_dp, 0.0_dp), (12.0e200_dp, 0.0_dp)]
         call require(abs(fortnum_dznrm2(2, z, 1) - 5) <= tol*5, 'dznrm2')
         call require(abs(fortnum_dznrm2(3, z, 1) - 12.0e200_dp) <= 1e-12_dp*12e200_dp, 'dznrm2 large')
+        ! Reference BLAS 3.10 and later: a negative increment takes the same
+        ! elements, and infinite entries give an infinite norm.
+        x = [3.0_dp, 7.0_dp, -4.0_dp, 9.0_dp, 12.0_dp]
+        call require(abs(fortnum_dnrm2(3, x, -2) - 13) <= tol*13, 'dnrm2 negative increment')
+        want = sqrt(real(12.0e200_dp, qp)**2 + 25)
+        call require(abs(fortnum_dznrm2(2, z, -2) - want) <= tol*want, 'dznrm2 negative increment')
+        x = ieee_value(1.0_dp, ieee_positive_inf)
+        call require(fortnum_dnrm2(2, x, 1) > huge(1.0_dp), 'dnrm2 of two infinities')
+        z(1:2) = cmplx(x(1), -x(1), dp)
+        call require(fortnum_dznrm2(2, z, 1) > huge(1.0_dp), 'dznrm2 of infinities')
         call require(fortnum_izamax(3, [(1.0_dp, -3.0_dp), (3.0_dp, 1.0_dp), (0.0_dp, 2.0_dp)], 1) == 1, &
             'izamax keeps the first of equal |re|+|im|')
         x = [3.0_dp, -4.0_dp, 0.5_dp, -12.0_dp, 2.0_dp]

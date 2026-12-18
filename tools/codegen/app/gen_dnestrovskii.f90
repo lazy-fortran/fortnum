@@ -5,6 +5,7 @@ program gen_dnestrovskii
                             operator(-), operator(*), operator(/), operator(**)
     use fortsym_diff, only: diff
     use fortsym_kernel, only: kernel_spec_t, emit_kernel
+    use fortnum_codegen_readback, only: verified
     use fortnum_codegen_provenance, only: generated_path, cost_block_text, &
                                           insert_cost_block, fortsym_revision
     implicit none
@@ -89,6 +90,7 @@ contains
         spec%elemental_procedure = .true.
         code = chars(emit_kernel(roots, spec))
         code = insert_cost_block(code, cost_block_text(roots, roots))
+        code = verified(code, spec, roots)
         last = len_trim(code)
         do while (last > 0)
             if (code(last:last) /= new_line('a')) exit

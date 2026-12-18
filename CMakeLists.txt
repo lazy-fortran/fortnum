@@ -133,13 +133,21 @@ if(FORTNUM_CHECK_GENERATED)
         COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/tools/codegen/check_generated.sh")
     set_tests_properties(generated_sources_current PROPERTIES
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/tools/codegen"
-        LABELS codegen)
+        LABELS codegen
+        RESOURCE_LOCK codegen_build)
+    add_test(
+        NAME generated_sources_readback
+        COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/tools/codegen/check_readback_mutation.sh")
+    set_tests_properties(generated_sources_readback PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/tools/codegen"
+        LABELS codegen
+        RESOURCE_LOCK codegen_build)
 endif()
 
 # Quad precision (binary128) is optional: NVHPC's nvfortran has no real128 and
 # rejects the kind at compile time. Without it the binary128 interval, rigorous
-# FFT, Fourier-series and Coulomb modules are not built (fortnum_interval_qp,
-# fortnum_cfft_rigorous, fortnum_fseries, fortnum_special_coulomb) and the
+# FFT, Fourier-series, Coulomb and homotopy modules are not built (fortnum_interval_qp,
+# fortnum_cfft_rigorous, fortnum_fseries, fortnum_special_coulomb, fortnum_homotopy) and the
 # tests that use real128 are not registered. Never silent: see the warning below.
 include(CheckFortranSourceCompiles)
 check_fortran_source_compiles("
@@ -154,7 +162,8 @@ if(NOT FORTNUM_HAVE_REAL128)
     message(WARNING
         "Fortran compiler ${CMAKE_Fortran_COMPILER_ID} has no quad precision "
         "(selected_real_kind(33, 4931) is negative): fortnum_interval_qp, "
-        "fortnum_cfft_rigorous, fortnum_fseries and fortnum_special_coulomb are "
+        "fortnum_cfft_rigorous, fortnum_fseries, fortnum_special_coulomb and "
+        "fortnum_homotopy are "
         "NOT built and real128 tests are skipped. Use gfortran or ifx for binary128 support.")
 endif()
 
@@ -163,7 +172,7 @@ include(FetchContent)
 if(NOT TARGET fortgen_runtime)
     FetchContent_Declare(fortgen_runtime
         GIT_REPOSITORY https://github.com/lazy-fortran/fortgen.git
-        GIT_TAG cb0db04146448b2e89871f133211f7900a716122
+        GIT_TAG c0df14adc48a320fbb72deed90389021bd89db54
         SOURCE_SUBDIR runtime)
     FetchContent_MakeAvailable(fortgen_runtime)
 endif()

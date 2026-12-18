@@ -49,6 +49,10 @@ add_test(
     COMMAND "${CMAKE_COMMAND}"
         "-DFORTNUM_SOURCE_DIR=${PROJECT_SOURCE_DIR}"
         "-DTEST_BINARY_ROOT=${PROJECT_BINARY_DIR}/gpu-backend-configure"
+        "-DTEST_Fortran_COMPILER=${CMAKE_Fortran_COMPILER}"
+        "-DTEST_C_COMPILER=${CMAKE_C_COMPILER}"
+        "-DTEST_Fortran_COMPILER_ID=${CMAKE_Fortran_COMPILER_ID}"
+        "-DTEST_Fortran_COMPILER_VERSION=${CMAKE_Fortran_COMPILER_VERSION}"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_gpu_backend_configure.cmake")
 
 add_test(
@@ -56,6 +60,8 @@ add_test(
     COMMAND "${CMAKE_COMMAND}"
         "-DFORTNUM_SOURCE_DIR=${PROJECT_SOURCE_DIR}"
         "-DTEST_BINARY_ROOT=${PROJECT_BINARY_DIR}/gpu-backend-configure"
+        "-DTEST_Fortran_COMPILER=${CMAKE_Fortran_COMPILER}"
+        "-DTEST_C_COMPILER=${CMAKE_C_COMPILER}"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_host_only_cxx_link.cmake")
 
 add_test(
@@ -222,6 +228,9 @@ add_test(NAME fortnum_special_toroidal_sequence COMMAND test_fortnum_special_tor
 add_executable(test_fortnum_special_toroidal_split_derivatives special/test_fortnum_special_toroidal_split_derivatives.f90)
 target_link_libraries(test_fortnum_special_toroidal_split_derivatives PRIVATE fortnum)
 add_test(NAME fortnum_special_toroidal_split_derivatives COMMAND test_fortnum_special_toroidal_split_derivatives)
+add_executable(test_fortnum_special_toroidal_split_jet special/test_fortnum_special_toroidal_split_jet.f90)
+target_link_libraries(test_fortnum_special_toroidal_split_jet PRIVATE fortnum)
+add_test(NAME fortnum_special_toroidal_split_jet COMMAND test_fortnum_special_toroidal_split_jet)
 
 add_executable(test_fortnum_special_elliptic special/test_fortnum_special_elliptic.f90)
 target_link_libraries(test_fortnum_special_elliptic PRIVATE fortnum)
@@ -287,6 +296,10 @@ add_test(NAME fortnum_fft_oracle
 add_executable(test_fortnum_ode_cash_karp ode/test_fortnum_ode_cash_karp.f90)
 target_link_libraries(test_fortnum_ode_cash_karp PRIVATE fortnum)
 add_test(NAME fortnum_ode_cash_karp COMMAND test_fortnum_ode_cash_karp)
+
+add_executable(test_fortnum_ode_context_writes ode/test_fortnum_ode_context_writes.f90)
+target_link_libraries(test_fortnum_ode_context_writes PRIVATE fortnum)
+add_test(NAME fortnum_ode_context_writes COMMAND test_fortnum_ode_context_writes)
 
 add_executable(test_fortnum_ode_rk54_device ode/test_fortnum_ode_rk54_device.f90)
 target_link_libraries(test_fortnum_ode_rk54_device PRIVATE fortnum)
@@ -439,6 +452,12 @@ add_executable(test_fortnum_homotopy roots/test_fortnum_homotopy.f90)
 target_link_libraries(test_fortnum_homotopy PRIVATE fortnum OpenMP::OpenMP_Fortran)
 add_test(NAME fortnum_homotopy COMMAND test_fortnum_homotopy)
 
+# Matrix-free Newton-Krylov on a semilinear boundary value problem with a
+# prescribed root: convergence, quadratic rate and status codes.
+add_executable(test_fortnum_newton_krylov roots/test_fortnum_newton_krylov.f90)
+target_link_libraries(test_fortnum_newton_krylov PRIVATE fortnum)
+add_test(NAME fortnum_newton_krylov COMMAND test_fortnum_newton_krylov)
+
 # --- small dense linalg (host + !$acc routine seq) ---
 add_executable(test_fortnum_linalg linalg/test_fortnum_linalg.f90)
 target_link_libraries(test_fortnum_linalg PRIVATE fortnum)
@@ -451,6 +470,11 @@ add_test(NAME fortnum_cholesky COMMAND test_fortnum_cholesky)
 add_executable(test_fortnum_krylov linalg/test_fortnum_krylov.f90)
 target_link_libraries(test_fortnum_krylov PRIVATE fortnum)
 add_test(NAME fortnum_krylov COMMAND test_fortnum_krylov)
+
+# Resolvent norms and pseudospectrum certificates against a dense SVD oracle.
+add_executable(test_fortnum_pseudospectra linalg/test_fortnum_pseudospectra.f90)
+target_link_libraries(test_fortnum_pseudospectra PRIVATE fortnum)
+add_test(NAME fortnum_pseudospectra COMMAND test_fortnum_pseudospectra)
 add_executable(test_fortnum_krylov_operator linalg/test_fortnum_krylov_operator.f90)
 target_link_libraries(test_fortnum_krylov_operator PRIVATE fortnum)
 add_test(NAME fortnum_krylov_operator COMMAND test_fortnum_krylov_operator)
@@ -512,18 +536,14 @@ add_executable(test_fortnum_bspline_lsq interp/test_fortnum_bspline_lsq.f90)
 target_link_libraries(test_fortnum_bspline_lsq PRIVATE fortnum)
 add_test(NAME fortnum_bspline_lsq COMMAND test_fortnum_bspline_lsq)
 
+add_executable(test_fortnum_tensor_bspline interp/test_fortnum_tensor_bspline.f90)
+target_link_libraries(test_fortnum_tensor_bspline PRIVATE fortnum)
+add_test(NAME fortnum_tensor_bspline COMMAND test_fortnum_tensor_bspline)
+
 # --- M3 rng ---
 add_executable(test_fortnum_rng rng/test_fortnum_rng.f90)
 target_link_libraries(test_fortnum_rng PRIVATE fortnum)
 add_test(NAME fortnum_rng COMMAND test_fortnum_rng)
-
-# --- sampling: NUTS and PSIS ---
-add_executable(test_fortnum_nuts sampling/test_fortnum_nuts.f90)
-target_link_libraries(test_fortnum_nuts PRIVATE fortnum)
-add_test(NAME fortnum_nuts COMMAND test_fortnum_nuts)
-add_executable(test_fortnum_psis sampling/test_fortnum_psis.f90)
-target_link_libraries(test_fortnum_psis PRIVATE fortnum)
-add_test(NAME fortnum_psis COMMAND test_fortnum_psis)
 
 # --- M4 adaptive integration (QAG/QAGS) ---
 add_executable(test_fortnum_integrate quadrature/test_fortnum_integrate.f90)
@@ -606,7 +626,7 @@ endforeach()
 add_test(NAME module_visibility_audit
     COMMAND python3 ${PROJECT_SOURCE_DIR}/scripts/audit_modules.py
         --src ${PROJECT_SOURCE_DIR}/src
-        --api ${PROJECT_SOURCE_DIR}/docs/api.md)
+        --api ${PROJECT_SOURCE_DIR}/docs/site/user/modules.md)
 
 add_test(NAME nightly_triage_guards
     COMMAND python3 ${PROJECT_SOURCE_DIR}/scripts/test_nightly_triage.py)
@@ -668,6 +688,7 @@ fortnum_require_real128(
     test_fortnum_cfft_rigorous:fortnum_cfft_rigorous
     test_fortnum_fseries:fortnum_fseries
     test_fortnum_gauss_lobatto:fortnum_gauss_lobatto
+    test_fortnum_homotopy:fortnum_homotopy
     test_fortnum_parallel_vector:fortnum_parallel_vector
     test_fortnum_special_digamma_complex:fortnum_special_digamma_complex
     test_fortnum_special_faddeeva:fortnum_special_faddeeva
@@ -716,21 +737,12 @@ target_link_libraries(test_fortnum_special_dnestrovskii PRIVATE fortnum)
 add_test(NAME fortnum_special_dnestrovskii COMMAND test_fortnum_special_dnestrovskii
     ${CMAKE_CURRENT_SOURCE_DIR}/oracle/data/dnestrovskii.dat)
 
-add_executable(test_multifidelity interp/test_multifidelity.f90)
-target_link_libraries(test_multifidelity PRIVATE fortnum)
-add_test(NAME multifidelity COMMAND test_multifidelity)
 
-add_executable(test_gaussian_constraints interp/test_gaussian_constraints.f90)
-target_link_libraries(test_gaussian_constraints PRIVATE fortnum)
-add_test(NAME gaussian_constraints COMMAND test_gaussian_constraints)
 
-add_executable(test_minimize test_minimize.f90)
-target_link_libraries(test_minimize PRIVATE fortnum)
-add_test(NAME fortnum_minimize COMMAND test_minimize)
-add_executable(test_newton_mr test_newton_mr.f90)
-target_link_libraries(test_newton_mr PRIVATE fortnum)
-add_test(NAME fortnum_newton_mr COMMAND test_newton_mr)
 
+add_executable(test_fortnum_lapack77_null_space linalg/test_fortnum_lapack77_null_space.f90)
+target_link_libraries(test_fortnum_lapack77_null_space PRIVATE fortnum_lapack77)
+add_test(NAME fortnum_lapack77_null_space COMMAND test_fortnum_lapack77_null_space)
 add_executable(test_fortnum_lapack_qr linalg/test_fortnum_lapack_qr.f90)
 target_link_libraries(test_fortnum_lapack_qr PRIVATE fortnum)
 add_test(NAME fortnum_lapack_qr COMMAND test_fortnum_lapack_qr)
@@ -740,6 +752,10 @@ add_executable(test_fortnum_lapack_syev linalg/test_fortnum_lapack_syev.f90)
 target_link_libraries(test_fortnum_lapack_syev PRIVATE fortnum)
 add_test(NAME fortnum_lapack_syev COMMAND test_fortnum_lapack_syev)
 fortnum_require_real128(test_fortnum_lapack_syev:fortnum_lapack_syev)
+add_executable(test_fortnum_lapack_stedc linalg/test_fortnum_lapack_stedc.f90)
+target_link_libraries(test_fortnum_lapack_stedc PRIVATE fortnum)
+add_test(NAME fortnum_lapack_stedc COMMAND test_fortnum_lapack_stedc)
+fortnum_require_real128(test_fortnum_lapack_stedc:fortnum_lapack_stedc)
 add_executable(test_fortnum_lapack_geev linalg/test_fortnum_lapack_geev.f90)
 target_link_libraries(test_fortnum_lapack_geev PRIVATE fortnum)
 add_test(NAME fortnum_lapack_geev COMMAND test_fortnum_lapack_geev)
@@ -769,16 +785,28 @@ add_test(NAME fortnum_lapack_gtsv COMMAND test_fortnum_lapack_gtsv)
 add_executable(test_fortnum_lapack77 linalg/test_fortnum_lapack77.f90)
 target_link_libraries(test_fortnum_lapack77 PRIVATE fortnum_lapack77)
 add_test(NAME fortnum_lapack77 COMMAND test_fortnum_lapack77)
+add_executable(test_fortnum_lapack77_xerbla linalg/test_fortnum_lapack77_xerbla.f90)
+target_link_libraries(test_fortnum_lapack77_xerbla PRIVATE fortnum_lapack77)
+add_test(NAME fortnum_lapack77_xerbla COMMAND test_fortnum_lapack77_xerbla)
 
 add_executable(test_fortnum_lapack_ldlt linalg/test_fortnum_lapack_ldlt.f90)
 target_link_libraries(test_fortnum_lapack_ldlt PRIVATE fortnum)
 add_test(NAME fortnum_lapack_ldlt COMMAND test_fortnum_lapack_ldlt)
+
+# ZHSEIN by eigenvector residuals, DPTTRF/DPTTRS, ZLASCL and ZLACPY.
+add_executable(test_fortnum_lapack_hsein linalg/test_fortnum_lapack_hsein.f90)
+target_link_libraries(test_fortnum_lapack_hsein PRIVATE fortnum)
+add_test(NAME fortnum_lapack_hsein COMMAND test_fortnum_lapack_hsein)
 fortnum_require_real128(test_fortnum_lapack_ldlt:fortnum_lapack_ldlt)
 
 add_executable(test_fortnum_lapack_refine linalg/test_fortnum_lapack_refine.f90)
 target_link_libraries(test_fortnum_lapack_refine PRIVATE fortnum)
 add_test(NAME fortnum_lapack_refine COMMAND test_fortnum_lapack_refine)
 fortnum_require_real128(test_fortnum_lapack_refine:fortnum_lapack_refine)
+
+add_executable(test_fortnum_lapack_band_chol linalg/test_fortnum_lapack_band_chol.f90)
+target_link_libraries(test_fortnum_lapack_band_chol PRIVATE fortnum)
+add_test(NAME fortnum_lapack_band_chol COMMAND test_fortnum_lapack_band_chol)
 
 add_executable(test_fortnum_lapack_chol linalg/test_fortnum_lapack_chol.f90)
 target_link_libraries(test_fortnum_lapack_chol PRIVATE fortnum)
@@ -795,6 +823,11 @@ target_link_libraries(test_fortnum_blas12 PRIVATE fortnum)
 add_test(NAME fortnum_blas12 COMMAND test_fortnum_blas12)
 fortnum_require_real128(test_fortnum_blas12:fortnum_blas12)
 
+add_executable(test_fortnum_blas3_threaded linalg/test_fortnum_blas3_threaded.f90)
+target_link_libraries(test_fortnum_blas3_threaded PRIVATE fortnum)
+add_test(NAME fortnum_blas3_threaded COMMAND test_fortnum_blas3_threaded)
+set_tests_properties(fortnum_blas3_threaded PROPERTIES ENVIRONMENT OMP_NUM_THREADS=4)
+
 add_executable(test_fortnum_blas3 linalg/test_fortnum_blas3.f90)
 target_link_libraries(test_fortnum_blas3 PRIVATE fortnum)
 add_test(NAME fortnum_blas3 COMMAND test_fortnum_blas3)
@@ -802,18 +835,18 @@ fortnum_require_real128(test_fortnum_blas3:fortnum_blas3)
 
 # the allocator is counted where GNU ld or lld can wrap malloc
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
-    add_executable(test_fortnum_blas_workspace linalg/test_fortnum_blas_workspace.f90
+    add_executable(test_fortnum_blas_workspace_slow linalg/test_fortnum_blas_workspace_slow.f90
         linalg/count_allocations.c)
-    target_link_options(test_fortnum_blas_workspace PRIVATE
+    target_link_options(test_fortnum_blas_workspace_slow PRIVATE
         "LINKER:--wrap=malloc" "LINKER:--wrap=calloc" "LINKER:--wrap=realloc")
 else()
-    add_executable(test_fortnum_blas_workspace linalg/test_fortnum_blas_workspace.f90
+    add_executable(test_fortnum_blas_workspace_slow linalg/test_fortnum_blas_workspace_slow.f90
         linalg/count_allocations_none.c)
 endif()
-target_link_libraries(test_fortnum_blas_workspace PRIVATE fortnum)
-add_test(NAME fortnum_blas_workspace COMMAND test_fortnum_blas_workspace)
-set_tests_properties(fortnum_blas_workspace PROPERTIES ENVIRONMENT OMP_NUM_THREADS=4)
-fortnum_require_real128(test_fortnum_blas_workspace:fortnum_blas_workspace)
+target_link_libraries(test_fortnum_blas_workspace_slow PRIVATE fortnum)
+add_test(NAME fortnum_blas_workspace_slow COMMAND test_fortnum_blas_workspace_slow)
+set_tests_properties(fortnum_blas_workspace_slow PROPERTIES ENVIRONMENT OMP_NUM_THREADS=4)
+fortnum_require_real128(test_fortnum_blas_workspace_slow:fortnum_blas_workspace_slow)
 
 add_executable(test_fortnum_blas linalg/test_fortnum_blas.f90)
 target_link_libraries(test_fortnum_blas PRIVATE fortnum)

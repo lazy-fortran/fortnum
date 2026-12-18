@@ -3,6 +3,7 @@ program gen_coulomb_series
                             operator(*), operator(/)
     use fortsym_kernel, only: kernel_spec_t, emit_kernel
     use fortsym_string, only: str, chars
+    use fortnum_codegen_readback, only: verified
     use fortnum_codegen_provenance, only: fortsym_revision, generated_path, &
         cost_block_text, insert_cost_block
     implicit none
@@ -34,6 +35,7 @@ program gen_coulomb_series
     write (unit, '(a)') 'contains'
     code = chars(emit_kernel(roots, spec))
     code = insert_cost_block(code, cost_block_text(roots, roots))
+    code = verified(code, spec, roots)
     write (unit, '(a)') code(:len(code)-1)
     write (unit, '(a)') 'end module'
     close (unit)

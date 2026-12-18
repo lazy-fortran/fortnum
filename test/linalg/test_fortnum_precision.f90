@@ -1,9 +1,46 @@
+module fortnum_precision_callbacks
+    ! Module procedures, not internal ones: Flang passes internal procedures through
+    ! stack trampolines, which macOS on arm64 cannot execute.
+    use iso_fortran_env, only: real32, real64
+    use fortnum_precision
+    implicit none
+    logical :: reject_half
+
+contains
+
+    subroutine product(input,output)
+        real(real64), intent(in) :: input(:)
+        real(real64), intent(out) :: output(:)
+        output = [2.0_real64,3.0_real64,4.0_real64]*input
+    end subroutine
+
+    subroutine correction(rhs,delta,precision,info)
+        real(real64), intent(in) :: rhs(:)
+        real(real64), intent(out) :: delta(:)
+        type(precision_pair_t), intent(in) :: precision
+        integer, intent(out) :: info
+        if (reject_half .and. precision%storage == FP16) then
+            reject_half = .false.
+            delta = 0
+            info = 1
+            return
+        end if
+        ! Independent low precision diagonal solve; no iteration differentiation.
+        delta = real(real(rhs,real32)/[2.0_real32,3.0_real32,4.0_real32],real64)
+        if (precision%compute == FP64) &
+            delta = rhs/[2.0_real64,3.0_real64,4.0_real64]
+        info = 0
+    end subroutine
+
+end module fortnum_precision_callbacks
+
 program test_fortnum_precision
     use iso_fortran_env, only: real32, real64, int64
     use ieee_arithmetic, only: ieee_value, ieee_quiet_nan
     use fortnum_precision
     use fortnum_precision_vector, only: precision_vector_t
     use fortnum_refinement, only: mixed_refine
+    use fortnum_precision_callbacks, only: correction, product, reject_half
     implicit none
     type(precision_vector_t) :: v
     type(precision_policy_t) :: policy
@@ -12,7 +49,7 @@ program test_fortnum_precision
     real(real32) :: narrow(513)
     integer, parameter :: formats(4)=[FP64,FP32,FP16,BF16], widths(4)=[8,4,2,2]
     integer :: f, i, info, steps, stage
-    logical :: ok, reject_half
+    logical :: ok
     do i=1,513
         a(i) = sin(real(i,real64)) * 1.0e100_real64
     end do
@@ -74,27 +111,4 @@ program test_fortnum_precision
         20,info,steps,residual)
     if (info /= -1) error stop 'invalid tolerance'
     print *, 'precision policy, scaled vector and fp64 defect correction PASS'
-contains
-    subroutine product(input,output)
-        real(real64), intent(in) :: input(:)
-        real(real64), intent(out) :: output(:)
-        output = [2.0_real64,3.0_real64,4.0_real64]*input
-    end subroutine
-    subroutine correction(rhs,delta,precision,info)
-        real(real64), intent(in) :: rhs(:)
-        real(real64), intent(out) :: delta(:)
-        type(precision_pair_t), intent(in) :: precision
-        integer, intent(out) :: info
-        if (reject_half .and. precision%storage == FP16) then
-            reject_half = .false.
-            delta = 0
-            info = 1
-            return
-        end if
-        ! Independent low precision diagonal solve; no iteration differentiation.
-        delta = real(real(rhs,real32)/[2.0_real32,3.0_real32,4.0_real32],real64)
-        if (precision%compute == FP64) &
-            delta = rhs/[2.0_real64,3.0_real64,4.0_real64]
-        info = 0
-    end subroutine
 end program

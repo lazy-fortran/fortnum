@@ -2,8 +2,7 @@ module fortnum_ode_bdf
     !! Matrix-free variable-step BDF2 for F(t,y,ydot) = M(t,y) ydot + R(t,y).
     !! See docs/design/ode.md for the implicit callback and error contracts.
     use fortnum_kinds, only: dp
-    use fortnum_krylov, only: real_linear_operator_t, real_fgmres, &
-        real_fgmres_operator, KRYLOV_OK
+    use fortnum_krylov, only: real_linear_operator_t, real_fgmres, KRYLOV_OK
     use fortnum_generated_bdf2, only: bdf2_weights, bdf_predict, bdf_error
     use fortnum_status, only: fortnum_status_t, status_set, FORTNUM_OK, &
         FORTNUM_DOMAIN_ERROR, FORTNUM_CONVERGENCE_ERROR
@@ -72,6 +71,22 @@ module fortnum_ode_bdf
         procedure :: apply => apply_preconditioner
     end type preconditioner_t
 
+    !> M v = F(t, y, v) - F(t, y, 0) for the consistent initial derivative.
+    !> Objects rather than internal procedures, so FGMRES needs no trampoline.
+    type, extends(real_linear_operator_t) :: mass_operator_t
+        class(bdf_problem_t), pointer :: problem => null()
+        real(dp) :: t = 0.0_dp
+        real(dp), allocatable :: y(:), residual(:)
+        integer :: evaluations = 0, failure = 0
+    contains
+        procedure :: apply => apply_mass
+    end type mass_operator_t
+
+    type, extends(real_linear_operator_t) :: identity_operator_t
+    contains
+        procedure :: apply => apply_identity
+    end type identity_operator_t
+
     type :: newton_workspace_t
         real(dp), allocatable :: derivative(:), r(:), trial(:), trial_r(:), d(:)
         real(dp), allocatable :: rhs(:)
@@ -103,6 +118,28 @@ contains
             output = ieee_value(1.0_dp, ieee_quiet_nan)
         end if
     end subroutine apply_preconditioner
+
+    subroutine apply_mass(self, input, output)
+        class(mass_operator_t), intent(inout) :: self
+        real(dp), intent(in) :: input(:)
+        real(dp), intent(out) :: output(:)
+        integer :: info
+
+        ! F is affine in ydot, so this is M input without a Jacobian setup.
+        call self%problem%evaluate(self%t, self%y, input, output, info)
+        self%evaluations = self%evaluations + 1
+        if (info /= 0) self%failure = info
+        output = output - self%residual
+        if (self%failure /= 0) output = ieee_value(1.0_dp, ieee_quiet_nan)
+    end subroutine apply_mass
+
+    subroutine apply_identity(self, input, output)
+        class(identity_operator_t), intent(inout) :: self
+        real(dp), intent(in) :: input(:)
+        real(dp), intent(out) :: output(:)
+
+        output = input
+    end subroutine apply_identity
 
     logical function valid_options(options) result(valid)
         type(bdf_options_t), intent(in) :: options
@@ -286,14 +323,16 @@ contains
     end subroutine bdf_integrate_to
 
     subroutine initial_derivative(problem, state, options, report, failure)
-        class(bdf_problem_t), intent(inout) :: problem
+        class(bdf_problem_t), intent(inout), target :: problem
         type(bdf_state_t), intent(inout) :: state
         type(bdf_options_t), intent(in) :: options
         type(bdf_report_t), intent(inout) :: report
         integer, intent(out) :: failure
         real(dp) :: zero(size(state%y)), residual(size(state%y))
         real(dp) :: rhs(size(state%y)), slope(size(state%y)), scale, linear_residual
-        integer :: iterations, callback_failure
+        integer :: iterations
+        type(mass_operator_t) :: mass
+        type(identity_operator_t) :: identity
 
         failure = BDF_EVALUATION
         zero = 0.0_dp
@@ -307,43 +346,24 @@ contains
         slope = 0.0_dp
         if (scale > 0.0_dp) then
             rhs = -residual/scale
-            callback_failure = 0
-            call real_fgmres_operator(mass_action, identity, rhs, slope, &
+            mass%problem => problem
+            mass%t = state%t
+            mass%y = state%y
+            mass%residual = residual
+            call real_fgmres(mass, identity, rhs, slope, &
                 1.0e-8_dp, options%max_krylov, options%restart, &
                 report%linear_status, iterations, linear_residual)
+            report%evaluations = report%evaluations + mass%evaluations
             report%mass_iterations = report%mass_iterations + iterations
-            report%callback_status = callback_failure
+            report%callback_status = mass%failure
             failure = BDF_LINEAR_FAILURE
-            if (report%linear_status /= KRYLOV_OK .or. callback_failure /= 0) return
+            if (report%linear_status /= KRYLOV_OK .or. mass%failure /= 0) return
             slope = scale*slope
             if (.not. all(ieee_is_finite(slope))) return
         end if
         state%derivative = slope
         state%derivative_valid = .true.
         failure = BDF_SOLVED
-
-    contains
-
-        subroutine mass_action(input, output)
-            real(dp), intent(in) :: input(:)
-            real(dp), intent(out) :: output(:)
-            integer :: info
-
-            ! F is affine in ydot, so this is M input without a Jacobian setup.
-            call problem%evaluate(state%t, state%y, input, output, info)
-            report%evaluations = report%evaluations + 1
-            if (info /= 0) callback_failure = info
-            output = output - residual
-            if (callback_failure /= 0) &
-                output = ieee_value(1.0_dp, ieee_quiet_nan)
-        end subroutine mass_action
-
-        subroutine identity(input, output)
-            real(dp), intent(in) :: input(:)
-            real(dp), intent(out) :: output(:)
-
-            output = input
-        end subroutine identity
     end subroutine initial_derivative
 
     subroutine newton_step(problem, t, base, alpha, offset, x, options, &

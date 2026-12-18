@@ -9,13 +9,16 @@ module fortnum_blas
     use, intrinsic :: iso_c_binding, only: c_int64_t, c_int32_t, c_double, &
         c_funptr, c_associated, c_f_procpointer
     use fortnum_kinds, only: dp
-    !$ use omp_lib, only: omp_in_parallel, omp_get_max_threads, omp_get_thread_num, &
-    !$     omp_get_num_threads
+    ! Continued !$ lines break flang -E: it puts #line between the continuations.
+    !$ use omp_lib, only: omp_in_parallel, omp_get_max_threads, omp_get_thread_num
+    !$ use omp_lib, only: omp_get_num_threads
     implicit none
     private
 
     public :: fortnum_dgemm, fortnum_zgemm, fortnum_blas_tile
     public :: fortnum_dgemm_ws, fortnum_zgemm_ws, fortnum_dgemm_lwork, fortnum_zgemm_lwork
+    public :: fortnum_dgemm_triangle, thread_count
+    public :: fortnum_dtrsm_packed, fortnum_dtrsm_packed_lwork
 
     abstract interface
         subroutine tile_kernel(k, a, b, acc) bind(c)
@@ -50,7 +53,22 @@ module fortnum_blas
         end subroutine tile_bstrided_kernel
     end interface
 
+    abstract interface
+        subroutine tile_trsm_kernel(k, a, b, c, ldc, t, pb) bind(c)
+            import :: c_int64_t, c_double
+            integer(c_int64_t), value :: k, ldc
+            real(c_double), intent(in) :: a(*), b(*), t(*)
+            real(c_double), intent(inout) :: c(*)
+            real(c_double), intent(out) :: pb(*)
+        end subroutine tile_trsm_kernel
+    end interface
+
     interface
+        function fortnum_blas_dtrsm_tile(isa) bind(c, name='fortnum_blas_dtrsm_tile') result(kernel)
+            import :: c_funptr, c_int32_t
+            integer(c_int32_t), value :: isa
+            type(c_funptr) :: kernel
+        end function fortnum_blas_dtrsm_tile
         function fortnum_blas_dtile(mr, nr, isa, update, strided_update, strided_acc, &
                 bstrided_update, bstrided_acc) bind(c, name='fortnum_blas_dtile') result(kernel)
             import :: c_funptr, c_int32_t
@@ -67,6 +85,11 @@ module fortnum_blas
     !> Largest tile (rows times columns) any emitted kernel uses.
     integer, parameter :: MAX_TILE = 512
     !> Products with at most this many columns read A unpacked.
+    ! fortnum_dgemm multiplies directly up to this many multiply-adds: the
+    ! blocked kernel's workspace, packing and threads cost more there.
+    real(dp), parameter :: GEMM_SMALL_WORK = 512.0_dp
+    !> fortnum_dgemm keeps workspaces up to this many words on the stack.
+    integer, parameter :: GEMM_STACK_WORDS = 16384
     integer, parameter :: THIN_N = 96
     !> Work per thread below which fewer threads are used (tens of microseconds).
     real(dp), parameter :: THREAD_FLOPS = 2.0e6_dp
@@ -74,7 +97,9 @@ module fortnum_blas
     !> FORTNUM_BLAS_PROFILE set: per-thread wall time in packing B, packing A,
     !> kernel with C update, and barriers, printed after each GEMM.
     logical, save :: profile = .false.
-    logical, save :: tile_ready = .false.
+    !> 1 once the tile fields are set; read atomically outside the critical
+    !> section, with a flush ordering it against those fields.
+    integer, save :: tile_ready = 0
     integer, save :: tile_mr = 0, tile_nr = 0, tile_isa = 0
     procedure(tile_kernel), pointer, save :: tile => null()
     !> The same tile adding to C in place, used for full tiles.
@@ -83,6 +108,8 @@ module fortnum_blas
     procedure(tile_strided_kernel), pointer, save :: tile_sc => null(), tile_sa => null()
     !> The tile reading B unpacked: added to C, and to a tile buffer.
     procedure(tile_bstrided_kernel), pointer, save :: tile_bc => null(), tile_ba => null()
+    !> The TRSM tile of the GEMM tile, if there is one.
+    procedure(tile_trsm_kernel), pointer, save :: tile_trsm => null()
 
 contains
 
@@ -99,10 +126,15 @@ contains
     subroutine select_tile()
         integer(c_int32_t) :: mr, nr, isa
         type(c_funptr) :: kernel, update, strided_update, strided_acc, bstrided_update, bstrided_acc
-        integer :: status
-        if (tile_ready) return
+        integer :: status, ready
+        !$omp atomic read
+        ready = tile_ready
+        if (ready == 1) then
+            !$omp flush
+            return
+        end if
         !$omp critical (fortnum_blas_tile_selection)
-        if (.not. tile_ready) then
+        if (tile_ready == 0) then
             kernel = fortnum_blas_dtile(mr, nr, isa, update, strided_update, strided_acc, &
                 bstrided_update, bstrided_acc)
             if (.not. c_associated(kernel)) &
@@ -117,6 +149,8 @@ contains
             tile_mr = mr
             tile_nr = nr
             tile_isa = isa
+            kernel = fortnum_blas_dtrsm_tile(isa)
+            if (c_associated(kernel)) call c_f_procpointer(kernel, tile_trsm)
             if (isa == 4) then
                 ! AMX streams its panels from L2; one pass over C for k up to
                 ! 2048 (2000^3 on one M3 core: 373 instead of 348 GFLOP/s)
@@ -126,7 +160,9 @@ contains
             end if
             call get_environment_variable('FORTNUM_BLAS_PROFILE', status=status)
             profile = status == 0
-            tile_ready = .true.
+            !$omp flush
+            !$omp atomic write
+            tile_ready = 1
         end if
         !$omp end critical (fortnum_blas_tile_selection)
     end subroutine select_tile
@@ -140,12 +176,96 @@ contains
         real(dp), intent(inout) :: c(ldc, *)
         real(dp), allocatable :: work(:)
         integer :: lwork
+        if (real(m, dp)*n*k <= GEMM_SMALL_WORK) then
+            call dgemm_small(transa, transb, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc)
+            return
+        end if
         lwork = 0
         if (m > 0 .and. n > 0 .and. k > 0) &
             lwork = fortnum_dgemm_lwork(m, n, k, thread_count(2.0_dp*m*real(n, dp)*k))
+        if (lwork <= GEMM_STACK_WORDS) then
+            call with_stack()
+            return
+        end if
         allocate (work(lwork))
         call fortnum_dgemm_ws(transa, transb, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc, work, lwork)
+    contains
+        ! small workspaces on the stack, without a heap allocation per call
+        subroutine with_stack()
+            real(dp) :: stack(GEMM_STACK_WORDS)
+            call fortnum_dgemm_ws(transa, transb, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc, &
+                stack, GEMM_STACK_WORDS)
+        end subroutine with_stack
     end subroutine fortnum_dgemm
+
+    !> fortnum_dgemm for small products: the loops of reference DGEMM, with
+    !> neither workspace nor packing nor threads.
+    subroutine dgemm_small(transa, transb, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc)
+        character, intent(in) :: transa, transb
+        integer, intent(in) :: m, n, k, lda, ldb, ldc
+        real(dp), intent(in) :: alpha, beta
+        real(dp), intent(in) :: a(lda, *), b(ldb, *)
+        real(dp), intent(inout) :: c(ldc, *)
+        logical :: ta, tb
+        integer :: i, j, l
+        real(dp) :: t
+        ta = transposed(transa, 'fortnum_dgemm', 1, .false.)
+        tb = transposed(transb, 'fortnum_dgemm', 2, .false.)
+        call check_sizes('fortnum_dgemm', ta, tb, m, n, k, lda, ldb, ldc)
+        if (m == 0 .or. n == 0) return
+        if ((alpha == 0 .or. k == 0) .and. beta == 1) return
+        do j = 1, n
+            if (beta == 0) then
+                c(1:m, j) = 0
+            else if (beta /= 1) then
+                c(1:m, j) = beta*c(1:m, j)
+            end if
+            if (alpha == 0) cycle
+            if (.not. ta) then
+                do l = 1, k
+                    if (tb) then
+                        t = alpha*b(j, l)
+                    else
+                        t = alpha*b(l, j)
+                    end if
+                    c(1:m, j) = c(1:m, j) + t*a(1:m, l)
+                end do
+            else
+                do i = 1, m
+                    t = 0
+                    if (tb) then
+                        do l = 1, k
+                            t = t + a(l, i)*b(j, l)
+                        end do
+                    else
+                        do l = 1, k
+                            t = t + a(l, i)*b(l, j)
+                        end do
+                    end if
+                    c(i, j) = c(i, j) + alpha*t
+                end do
+            end if
+        end do
+    end subroutine dgemm_small
+
+    !> C := alpha op(A) op(B) + beta C on the triangle uplo ('L' or 'U') of the
+    !> square C (m = n) only; the other triangle is not touched. The core of
+    !> the SYRK family: tiles outside the triangle are skipped, so the cost is
+    !> about half a GEMM at GEMM speed and threading.
+    subroutine fortnum_dgemm_triangle(uplo, transa, transb, n, k, alpha, a, lda, b, ldb, beta, c, ldc)
+        character, intent(in) :: uplo, transa, transb
+        integer, intent(in) :: n, k, lda, ldb, ldc
+        real(dp), intent(in) :: alpha, beta
+        real(dp), intent(in) :: a(lda, *), b(ldb, *)
+        real(dp), intent(inout) :: c(ldc, *)
+        real(dp), allocatable :: work(:)
+        integer :: lwork
+        lwork = 0
+        if (n > 0 .and. k > 0) lwork = fortnum_dgemm_lwork(n, n, k, thread_count(1.0_dp*n*real(n, dp)*k))
+        allocate (work(lwork))
+        call fortnum_dgemm_ws(transa, transb, n, n, k, alpha, a, lda, b, ldb, beta, c, ldc, work, lwork, &
+            triangle=uplo)
+    end subroutine fortnum_dgemm_triangle
 
     !> Workspace in real(dp) elements that fortnum_dgemm_ws needs for an
     !> m x n x k product on up to `threads` OpenMP threads (default: as many
@@ -167,17 +287,19 @@ contains
 
     !> fortnum_dgemm with caller-provided packing buffers: work(lwork), lwork
     !> at least fortnum_dgemm_lwork(m, n, k); no memory is allocated. With
-    !> less workspace than the threads need, fewer threads are used.
+    !> less workspace than the threads need, fewer threads are used. With
+    !> triangle = 'L' or 'U' (m = n) only that triangle of C is formed.
     subroutine fortnum_dgemm_ws(transa, transb, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc, &
-            work, lwork)
+            work, lwork, triangle)
         character, intent(in) :: transa, transb
+        character, intent(in), optional :: triangle
         integer, intent(in) :: m, n, k, lda, ldb, ldc, lwork
         real(dp), intent(in) :: alpha, beta
         real(dp), intent(in) :: a(lda, *), b(ldb, *)
         real(dp), intent(inout) :: c(ldc, *)
         real(dp), intent(inout), target :: work(lwork)
         logical :: ta, tb
-        integer :: jc, pc, nc, kc, mstep, nstep, npb, jr, ir, j
+        integer :: jc, pc, nc, kc, mstep, nstep, npb, jr, ir, j, tri, ilo, ihi
         integer :: nthreads, mcb, mt, i0, i1, me, chunk, nchunk, ct, epoch, bsize, asize, boff
         real(dp) :: tp(4), w0, w1
         real(dp), allocatable :: prof(:, :)
@@ -186,25 +308,42 @@ contains
         ta = transposed(transa, 'fortnum_dgemm', 1, .false.)
         tb = transposed(transb, 'fortnum_dgemm', 2, .false.)
         call check_sizes('fortnum_dgemm', ta, tb, m, n, k, lda, ldb, ldc)
+        ! tri: 0 full C, 1 lower triangle (i >= j), 2 upper triangle (i <= j)
+        tri = 0
+        if (present(triangle)) then
+            select case (triangle)
+            case ('L', 'l')
+                tri = 1
+            case ('U', 'u')
+                tri = 2
+            case default
+                call argument_error('fortnum_dgemm_ws', 16)
+            end select
+            if (m /= n) call argument_error('fortnum_dgemm_ws', 3)
+        end if
         if (m == 0 .or. n == 0) return
         if ((alpha == 0 .or. k == 0) .and. beta == 1) return
         do j = 1, n
+            ilo = 1
+            ihi = m
+            if (tri == 1) ilo = j
+            if (tri == 2) ihi = j
             if (beta == 0) then
-                c(1:m, j) = 0
+                c(ilo:ihi, j) = 0
             else if (beta /= 1) then
-                c(1:m, j) = beta*c(1:m, j)
+                c(ilo:ihi, j) = beta*c(ilo:ihi, j)
             end if
         end do
         if (alpha == 0 .or. k == 0) return
 
         call select_tile()
         ! thin products: A is read unpacked, only B is packed
-        if (.not. ta .and. n <= THIN_N .and. m >= tile_mr) then
+        if (tri == 0 .and. .not. ta .and. n <= THIN_N .and. m >= tile_mr) then
             call thin_gemm()
             return
         end if
         ! products with few rows: B is read unpacked, only A is packed
-        if (.not. tb .and. m <= THIN_N .and. n >= tile_nr .and. associated(tile_bc)) then
+        if (tri == 0 .and. .not. tb .and. m <= THIN_N .and. n >= tile_nr .and. associated(tile_bc)) then
             call wide_gemm()
             return
         end if
@@ -297,29 +436,21 @@ contains
                 kcc = min(kc_depth, k - pcc + 1)
                 do jrr = 1, npbt
                     call pack_b_real(tb, b, ldb, pcc, kcc, 1 + (jrr - 1)*tile_nr, &
-                        min(tile_nr, n - (jrr - 1)*tile_nr), bt((jrr - 1)*tile_nr*kcc + 1:))
+                        min(tile_nr, n - (jrr - 1)*tile_nr), bt((jrr - 1)*tile_nr*kcc + 1:), alpha)
                 end do
-                if (alpha /= 1) bt(1:tile_nr*kcc*npbt) = alpha*bt(1:tile_nr*kcc*npbt)
-                !$omp parallel do num_threads(nth) if(nth > 1) schedule(static) private(i0, jrr, j0, nrr, jj, acc)
-                do irr = 1, mfull/tile_mr
-                    i0 = 1 + (irr - 1)*tile_mr
-                    do jrr = 1, npbt
-                        j0 = 1 + (jrr - 1)*tile_nr
-                        nrr = min(tile_nr, n - j0 + 1)
-                        if (nrr == tile_nr) then
-                            call tile_sc(int(kcc, c_int64_t), a(i0, pcc), int(lda, c_int64_t), &
-                                bt((jrr - 1)*tile_nr*kcc + 1:), c(i0, j0), int(ldc, c_int64_t))
-                        else
-                            call tile_sa(int(kcc, c_int64_t), a(i0, pcc), int(lda, c_int64_t), &
-                                bt((jrr - 1)*tile_nr*kcc + 1:), acc, int(tile_mr, c_int64_t))
-                            do jj = 1, nrr
-                                c(i0:i0 + tile_mr - 1, j0 + jj - 1) = c(i0:i0 + tile_mr - 1, j0 + jj - 1) + &
-                                    acc((jj - 1)*tile_mr + 1:jj*tile_mr)
-                            end do
-                        end if
+                ! one thread without the parallel region, whose entry alone costs
+                ! as much as a small product
+                if (nth > 1) then
+                    !$omp parallel do num_threads(nth) schedule(static)
+                    do irr = 1, mfull/tile_mr
+                        call thin_rows(irr, pcc, kcc, bt)
                     end do
-                end do
-                !$omp end parallel do
+                    !$omp end parallel do
+                else
+                    do irr = 1, mfull/tile_mr
+                        call thin_rows(irr, pcc, kcc, bt)
+                    end do
+                end if
                 if (mfull < m) then
                     ! the last rows through a packed panel (alpha is already in B)
                     call pack_a_real(.false., a, lda, 1.0_dp, mfull + 1, m - mfull, pcc, kcc, ap1)
@@ -356,27 +487,17 @@ contains
                     call pack_a_real(ta, a, lda, alpha, 1 + (irr - 1)*tile_mr, &
                         min(tile_mr, m - (irr - 1)*tile_mr), pcc, kcc, at((irr - 1)*tile_mr*kcc + 1:))
                 end do
-                !$omp parallel do num_threads(nth) if(nth > 1) schedule(static) private(j0, irr, i0, mrr, ii, jj, acc)
-                do jrr = 1, nfull/tile_nr
-                    j0 = 1 + (jrr - 1)*tile_nr
-                    do irr = 1, npat
-                        i0 = 1 + (irr - 1)*tile_mr
-                        mrr = min(tile_mr, m - i0 + 1)
-                        if (mrr == tile_mr) then
-                            call tile_bc(int(kcc, c_int64_t), at((irr - 1)*tile_mr*kcc + 1:), b(pcc, j0), &
-                                int(ldb, c_int64_t), c(i0, j0), int(ldc, c_int64_t))
-                        else
-                            call tile_ba(int(kcc, c_int64_t), at((irr - 1)*tile_mr*kcc + 1:), b(pcc, j0), &
-                                int(ldb, c_int64_t), acc, int(tile_mr, c_int64_t))
-                            do jj = 1, tile_nr
-                                do ii = 1, mrr
-                                    c(i0 + ii - 1, j0 + jj - 1) = c(i0 + ii - 1, j0 + jj - 1) + acc((jj - 1)*tile_mr + ii)
-                                end do
-                            end do
-                        end if
+                if (nth > 1) then
+                    !$omp parallel do num_threads(nth) schedule(static)
+                    do jrr = 1, nfull/tile_nr
+                        call wide_cols(jrr, pcc, kcc, at)
                     end do
-                end do
-                !$omp end parallel do
+                    !$omp end parallel do
+                else
+                    do jrr = 1, nfull/tile_nr
+                        call wide_cols(jrr, pcc, kcc, at)
+                    end do
+                end if
                 if (nfull < n) then
                     ! the last columns through a packed panel (alpha is already in A)
                     call pack_b_real(.false., b, ldb, pcc, kcc, nfull + 1, n - nfull, bp1)
@@ -393,24 +514,82 @@ contains
             end do
         end subroutine wide_gemm
 
+        subroutine thin_rows(irr, pcc, kcc, bt)
+            integer, intent(in) :: irr, pcc, kcc
+            real(dp), intent(in) :: bt(*)
+            real(dp) :: acc(MAX_TILE)
+            integer :: i0, jrr, j0, nrr, jj, npbt
+            npbt = (n + tile_nr - 1)/tile_nr
+            i0 = 1 + (irr - 1)*tile_mr
+            do jrr = 1, npbt
+                j0 = 1 + (jrr - 1)*tile_nr
+                nrr = min(tile_nr, n - j0 + 1)
+                if (nrr == tile_nr) then
+                    call tile_sc(int(kcc, c_int64_t), a(i0, pcc), int(lda, c_int64_t), &
+                        bt((jrr - 1)*tile_nr*kcc + 1), c(i0, j0), int(ldc, c_int64_t))
+                else
+                    call tile_sa(int(kcc, c_int64_t), a(i0, pcc), int(lda, c_int64_t), &
+                        bt((jrr - 1)*tile_nr*kcc + 1), acc, int(tile_mr, c_int64_t))
+                    do jj = 1, nrr
+                        c(i0:i0 + tile_mr - 1, j0 + jj - 1) = c(i0:i0 + tile_mr - 1, j0 + jj - 1) + &
+                            acc((jj - 1)*tile_mr + 1:jj*tile_mr)
+                    end do
+                end if
+            end do
+        end subroutine thin_rows
+
+        subroutine wide_cols(jrr, pcc, kcc, at)
+            integer, intent(in) :: jrr, pcc, kcc
+            real(dp), intent(in) :: at(*)
+            real(dp) :: acc(MAX_TILE)
+            integer :: j0, irr, i0, mrr, ii, jj, npat
+            npat = (m + tile_mr - 1)/tile_mr
+            j0 = 1 + (jrr - 1)*tile_nr
+            do irr = 1, npat
+                i0 = 1 + (irr - 1)*tile_mr
+                mrr = min(tile_mr, m - i0 + 1)
+                if (mrr == tile_mr) then
+                    call tile_bc(int(kcc, c_int64_t), at((irr - 1)*tile_mr*kcc + 1), b(pcc, j0), &
+                        int(ldb, c_int64_t), c(i0, j0), int(ldc, c_int64_t))
+                else
+                    call tile_ba(int(kcc, c_int64_t), at((irr - 1)*tile_mr*kcc + 1), b(pcc, j0), &
+                        int(ldb, c_int64_t), acc, int(tile_mr, c_int64_t))
+                    do jj = 1, tile_nr
+                        do ii = 1, mrr
+                            c(i0 + ii - 1, j0 + jj - 1) = c(i0 + ii - 1, j0 + jj - 1) + acc((jj - 1)*tile_mr + ii)
+                        end do
+                    end do
+                end if
+            end do
+        end subroutine wide_cols
+
         subroutine update_real(ir, jr, jc, nc, kc, apanel, bpanel)
             integer, intent(in) :: ir, jr, jc, nc, kc
             real(dp), intent(in) :: apanel(*), bpanel(*)
             real(dp) :: acc(MAX_TILE)
-            integer :: i0, j0, mrr, nrr, jj
+            integer :: i0, j0, mrr, nrr, jj, lo, hi
+            logical :: cross
             i0 = 1 + (ir - 1)*mstep
             j0 = jc + (jr - 1)*nstep
             mrr = min(mstep, m - i0 + 1)
             nrr = min(nstep, nc - (jr - 1)*nstep)
-            if (mrr == mstep .and. nrr == nstep) then
+            if (tri == 1 .and. i0 + mrr - 1 < j0) return
+            if (tri == 2 .and. i0 > j0 + nrr - 1) return
+            cross = (tri == 1 .and. i0 < j0 + nrr - 1) .or. (tri == 2 .and. i0 + mrr - 1 > j0)
+            if (mrr == mstep .and. nrr == nstep .and. .not. cross) then
                 call tile_c(int(kc, c_int64_t), apanel, bpanel, c(i0, j0), &
                     int(ldc, c_int64_t))
                 return
             end if
             call tile(int(kc, c_int64_t), apanel, bpanel, acc)
             do jj = 1, nrr
-                c(i0:i0 + mrr - 1, j0 + jj - 1) = c(i0:i0 + mrr - 1, j0 + jj - 1) + &
-                    acc((jj - 1)*tile_mr + 1:(jj - 1)*tile_mr + mrr)
+                lo = 1
+                hi = mrr
+                if (tri == 1) lo = max(1, j0 + jj - i0)
+                if (tri == 2) hi = min(mrr, j0 + jj - i0)
+                if (lo > hi) cycle
+                c(i0 + lo - 1:i0 + hi - 1, j0 + jj - 1) = c(i0 + lo - 1:i0 + hi - 1, j0 + jj - 1) + &
+                    acc((jj - 1)*tile_mr + lo:(jj - 1)*tile_mr + hi)
             end do
         end subroutine update_real
 
@@ -560,6 +739,332 @@ contains
 
     end subroutine fortnum_zgemm_ws
 
+    !> Workspace in real(dp) elements of fortnum_dtrsm_packed for the
+    !> triangle of order mt and nt right-hand sides (columns of B for side L,
+    !> rows for side R).
+    integer function fortnum_dtrsm_packed_lwork(mt, nt) result(lwork)
+        integer, intent(in) :: mt, nt
+        integer :: kb, np
+        call select_tile()
+        kb = trsm_block(mt)
+        np = kb/tile_mr
+        lwork = tile_nr*kb*((min(nt, nc_size(tile_nr)) + tile_nr - 1)/tile_nr) &
+            + tile_mr*tile_mr*np*(np + 1)/2 + tile_mr*kb*(mc_size(tile_mr)/tile_mr)
+    end function fortnum_dtrsm_packed_lwork
+
+    ! Rows of the diagonal blocks: whole tiles, at most TRSM_KC, and no more
+    ! than the triangle needs.
+    pure integer function trsm_block(mt) result(kb)
+        integer, intent(in) :: mt
+        integer, parameter :: TRSM_KC = 256
+        kb = tile_mr*((min(mt, TRSM_KC) + tile_mr - 1)/tile_mr)
+    end function trsm_block
+
+    !> B := inv(op(A)) B (left) or B inv(op(A)) (right) for real A
+    !> triangular, on packed panels and the GEMM register tile; alpha is
+    !> applied by the caller. All eight cases are the forward solve L X = B'
+    !> of a lower triangle L, read from A with reversed indices (op(A) upper
+    !> on the left, lower on the right) and swapped ones (A^T on the left,
+    !> A on the right), with B' = B (left) or B^T (right).
+    !>
+    !> Design after BLIS (BSD-3-Clause, github.com/flame/blis):
+    !> frame/3/trsm/bli_trsm_ll_ker_var2.c and the gemmtrsm micro-kernel,
+    !> with the diagonal blocks packed with inverted diagonal (invdiag in
+    !> frame/1m/packm/bli_packm_struc_cxk.c). For each block of KB
+    !> rows, B's rows are packed once into NR-wide panels; each MR-row
+    !> micro-panel is updated by the tile kernel against the rows solved
+    !> before it in the packed panel, solved in registers-sized tiles and
+    !> written back to the panel and to B; the rows below are then updated
+    !> from the same packed panel, so the solution is never packed twice.
+    subroutine fortnum_dtrsm_packed(left, upper, notrans, unit, m, n, a, lda, b, ldb, work, lwork)
+        logical, intent(in) :: left, upper, notrans, unit
+        integer, intent(in) :: m, n, lda, ldb, lwork
+        real(dp), intent(in) :: a(lda, *)
+        real(dp), intent(inout) :: b(ldb, *)
+        real(dp), intent(inout), target :: work(lwork)
+        real(dp), pointer, contiguous :: bp(:), ad(:), ar(:)
+        real(dp) :: acc(MAX_TILE)
+        integer :: mt, nt, kb, ncb, jc, ncc, pc, kcc, npb, npd, ic, mcc, npr, nb_, na, nth, &
+            jr, ir, q
+        logical :: fwd, swap
+
+        call select_tile()
+        mt = merge(m, n, left)
+        nt = merge(n, m, left)
+        if (lwork < fortnum_dtrsm_packed_lwork(mt, nt)) call argument_error('fortnum_dtrsm_ws', 13)
+        fwd = left .neqv. (upper .eqv. notrans)
+        swap = left .neqv. notrans
+        kb = trsm_block(mt)
+        ncb = nc_size(tile_nr)
+        nb_ = tile_nr*kb*((min(nt, ncb) + tile_nr - 1)/tile_nr)
+        npd = kb/tile_mr
+        na = tile_mr*tile_mr*npd*(npd + 1)/2
+        bp => work(1:nb_)
+        ad => work(nb_ + 1:nb_ + na)
+        ar => work(nb_ + na + 1:)
+
+        do jc = 1, nt, ncb
+            ncc = min(ncb, nt - jc + 1)
+            npb = (ncc + tile_nr - 1)/tile_nr
+            do pc = 1, mt, kb
+                kcc = min(kb, mt - pc + 1)
+                npd = (kcc + tile_mr - 1)/tile_mr
+                nth = thread_count(real(ncc, dp)*kcc*kcc)
+                !$omp parallel num_threads(nth) if(nth > 1) private(jr, ir, q, acc)
+                !$omp do schedule(static)
+                do jr = 1, npb
+                    call pack_rhs(jc + (jr - 1)*tile_nr, min(tile_nr, ncc - (jr - 1)*tile_nr), pc, kcc, &
+                        bp((jr - 1)*tile_nr*kcc + 1:jr*tile_nr*kcc))
+                end do
+                !$omp end do nowait
+                !$omp do schedule(static)
+                do ir = 1, npd
+                    q = tile_mr*tile_mr*(ir - 1)*ir/2
+                    call pack_diag(pc, (ir - 1)*tile_mr, min(tile_mr, kcc - (ir - 1)*tile_mr), &
+                        ad(q + 1:q + tile_mr*tile_mr*ir))
+                end do
+                !$omp end do
+                !$omp do schedule(static)
+                do jr = 1, npb
+                    call solve_panel(jc + (jr - 1)*tile_nr, min(tile_nr, ncc - (jr - 1)*tile_nr), pc, kcc, &
+                        npd, bp((jr - 1)*tile_nr*kcc + 1:jr*tile_nr*kcc), acc)
+                end do
+                !$omp end do
+                !$omp end parallel
+                ! the rows below, from the packed solution
+                do ic = pc + kcc, mt, mc_size(tile_mr)
+                    mcc = min(mc_size(tile_mr), mt - ic + 1)
+                    npr = (mcc + tile_mr - 1)/tile_mr
+                    nth = thread_count(2.0_dp*ncc*kcc*real(mcc, dp))
+                    !$omp parallel num_threads(nth) if(nth > 1) private(jr, ir, acc)
+                    !$omp do schedule(static)
+                    do ir = 1, npr
+                        call pack_lower(ic + (ir - 1)*tile_mr, min(tile_mr, mcc - (ir - 1)*tile_mr), pc, kcc, &
+                            ar((ir - 1)*tile_mr*kcc + 1:ir*tile_mr*kcc))
+                    end do
+                    !$omp end do
+                    !$omp do collapse(2) schedule(static)
+                    do jr = 1, npb
+                        do ir = 1, npr
+                            call update_tile(ic + (ir - 1)*tile_mr, min(tile_mr, mcc - (ir - 1)*tile_mr), &
+                                jc + (jr - 1)*tile_nr, min(tile_nr, ncc - (jr - 1)*tile_nr), kcc, &
+                                ar((ir - 1)*tile_mr*kcc + 1:ir*tile_mr*kcc), &
+                                bp((jr - 1)*tile_nr*kcc + 1:jr*tile_nr*kcc), acc)
+                        end do
+                    end do
+                    !$omp end do
+                    !$omp end parallel
+                end do
+            end do
+        end do
+
+    contains
+
+        ! row of A (left) or column (right) holding canonical row i
+        pure integer function phys(i)
+            integer, intent(in) :: i
+            phys = merge(i, mt + 1 - i, fwd)
+        end function phys
+
+        pure real(dp) function lval(i, j)
+            integer, intent(in) :: i, j
+            if (swap) then
+                lval = a(phys(j), phys(i))
+            else
+                lval = a(phys(i), phys(j))
+            end if
+        end function lval
+
+        ! canonical rows pc..pc+kc-1 of B', columns j0..j0+cols-1, as bp(nr, kc)
+        subroutine pack_rhs(j0, cols, pc, kc, p)
+            integer, intent(in) :: j0, cols, pc, kc
+            real(dp), intent(out) :: p(tile_nr, kc)
+            integer :: r, jj
+            if (cols < tile_nr) p(cols + 1:, :) = 0
+            if (left) then
+                ! down the columns of B, which are contiguous
+                do jj = 1, cols
+                    if (fwd) then
+                        p(jj, 1:kc) = b(pc:pc + kc - 1, j0 + jj - 1)
+                    else
+                        do r = 1, kc
+                            p(jj, r) = b(mt + 2 - pc - r, j0 + jj - 1)
+                        end do
+                    end if
+                end do
+            else
+                do r = 1, kc
+                    p(1:cols, r) = b(j0:j0 + cols - 1, phys(pc + r - 1))
+                end do
+            end if
+        end subroutine pack_rhs
+
+        ! micro-panel at offset r0 of the diagonal block at pc: L(rows, pc..)
+        ! left of the diagonal as ap(mr, r0), then the mr x mr triangle with
+        ! the inverted diagonal (identity padding)
+        subroutine pack_diag(pc, r0, rows, p)
+            integer, intent(in) :: pc, r0, rows
+            real(dp), intent(out) :: p(tile_mr, r0 + tile_mr)
+            integer :: ii, c
+            if (rows < tile_mr) p(rows + 1:, 1:r0) = 0
+            p(:, r0 + 1:) = 0
+            if (fwd .and. .not. swap) then
+                do c = 1, r0 + rows
+                    p(max(1, c - r0):rows, c) = a(pc + r0 + max(1, c - r0) - 1:pc + r0 + rows - 1, pc + c - 1)
+                end do
+            else if (fwd) then
+                do ii = 1, rows
+                    p(ii, 1:r0 + ii) = a(pc:pc + r0 + ii - 1, pc + r0 + ii - 1)
+                end do
+            else
+                do c = 1, r0 + rows
+                    do ii = max(1, c - r0), rows
+                        p(ii, c) = lval(pc + r0 + ii - 1, pc + c - 1)
+                    end do
+                end do
+            end if
+            do ii = 1, tile_mr
+                if (ii > rows .or. unit) then
+                    p(ii, r0 + ii) = 1
+                else
+                    p(ii, r0 + ii) = 1/p(ii, r0 + ii)
+                end if
+            end do
+        end subroutine pack_diag
+
+        ! -L(rows i0.., columns pc..pc+kc-1) as ap(mr, kc)
+        subroutine pack_lower(i0, rows, pc, kc, p)
+            integer, intent(in) :: i0, rows, pc, kc
+            real(dp), intent(out) :: p(tile_mr, kc)
+            integer :: ii, c
+            if (rows < tile_mr) p(rows + 1:, :) = 0
+            if (fwd .and. .not. swap) then
+                do c = 1, kc
+                    p(1:rows, c) = -a(i0:i0 + rows - 1, pc + c - 1)
+                end do
+            else
+                do c = 1, kc
+                    do ii = 1, rows
+                        p(ii, c) = -lval(i0 + ii - 1, pc + c - 1)
+                    end do
+                end do
+            end if
+        end subroutine pack_lower
+
+        ! the diagonal block against one NR-wide panel, micro-panel by micro-panel
+        subroutine solve_panel(j0, cols, pc, kc, np, p, acc)
+            integer, intent(in) :: j0, cols, pc, kc, np
+            real(dp), intent(inout) :: p(tile_nr, kc)
+            real(dp), intent(inout) :: acc(MAX_TILE)
+            integer :: ir, r0, rows, q, ii, jj
+            do ir = 1, np
+                r0 = (ir - 1)*tile_mr
+                rows = min(tile_mr, kc - r0)
+                q = tile_mr*tile_mr*(ir - 1)*ir/2
+                if (associated(tile_trsm) .and. rows == tile_mr .and. cols == tile_nr) then
+                    ! the generated kernel: product, substitution and both stores
+                    if (left .and. fwd) then
+                        call tile_trsm(int(r0, c_int64_t), ad(q + 1:), p, b(pc + r0, j0), &
+                            int(ldb, c_int64_t), ad(q + tile_mr*r0 + 1:), p(:, r0 + 1:))
+                    else
+                        do jj = 1, tile_nr
+                            do ii = 1, tile_mr
+                                acc(ii + tile_mr*(jj - 1)) = p(jj, r0 + ii)
+                            end do
+                        end do
+                        call tile_trsm(int(r0, c_int64_t), ad(q + 1:), p, acc, int(tile_mr, c_int64_t), &
+                            ad(q + tile_mr*r0 + 1:), p(:, r0 + 1:))
+                        call scatter(pc + r0, rows, j0, cols, p(:, r0 + 1:r0 + rows))
+                    end if
+                    cycle
+                end if
+                if (r0 > 0) then
+                    call tile(int(r0, c_int64_t), ad(q + 1:), p, acc)
+                else
+                    acc(1:tile_mr*tile_nr) = 0
+                end if
+                call solve_tile(rows, ad(q + tile_mr*r0 + 1:q + tile_mr*(r0 + tile_mr)), acc, p(:, r0 + 1:r0 + rows))
+                call scatter(pc + r0, rows, j0, cols, p(:, r0 + 1:r0 + rows))
+            end do
+        end subroutine solve_panel
+
+        ! x := inv(T) (x - acc^T) on an mr x mr lower triangle T with
+        ! inverted diagonal; x(nr, rows) holds the rows of the panel
+        subroutine solve_tile(rows, t, acc, x)
+            integer, intent(in) :: rows
+            real(dp), intent(in) :: t(tile_mr, tile_mr), acc(tile_mr, tile_nr)
+            real(dp), intent(inout) :: x(tile_nr, rows)
+            integer, parameter :: W = 8
+            real(dp) :: v(W), y(W, MAX_TILE/W)
+            integer :: ii, kk
+            if (tile_nr > W) then
+                do ii = 1, rows
+                    x(:, ii) = x(:, ii) - acc(ii, :)
+                    do kk = 1, ii - 1
+                        x(:, ii) = x(:, ii) - t(ii, kk)*x(:, kk)
+                    end do
+                    x(:, ii) = x(:, ii)*t(ii, ii)
+                end do
+                return
+            end if
+            ! rows padded to a fixed width W, so each step is whole vectors
+            y(tile_nr + 1:, 1:rows) = 0
+            do ii = 1, rows
+                y(1:tile_nr, ii) = x(:, ii) - acc(ii, :)
+            end do
+            do ii = 1, rows
+                v = y(:, ii)
+                do kk = 1, ii - 1
+                    v = v - t(ii, kk)*y(:, kk)
+                end do
+                y(:, ii) = v*t(ii, ii)
+                x(:, ii) = y(1:tile_nr, ii)
+            end do
+        end subroutine solve_tile
+
+        subroutine scatter(i0, rows, j0, cols, x)
+            integer, intent(in) :: i0, rows, j0, cols
+            real(dp), intent(in) :: x(tile_nr, rows)
+            integer :: ii, jj
+            do ii = 1, rows
+                if (left) then
+                    do jj = 1, cols
+                        b(phys(i0 + ii - 1), j0 + jj - 1) = x(jj, ii)
+                    end do
+                else
+                    b(j0:j0 + cols - 1, phys(i0 + ii - 1)) = x(1:cols, ii)
+                end if
+            end do
+        end subroutine scatter
+
+        subroutine update_tile(i0, rows, j0, cols, kc, ap, p, acc)
+            integer, intent(in) :: i0, rows, j0, cols, kc
+            real(dp), intent(in) :: ap(*), p(*)
+            real(dp), intent(inout) :: acc(MAX_TILE)
+            integer :: ii, jj
+            if (left .and. fwd .and. rows == tile_mr .and. cols == tile_nr) then
+                call tile_c(int(kc, c_int64_t), ap, p, b(i0, j0), int(ldb, c_int64_t))
+                return
+            end if
+            call tile(int(kc, c_int64_t), ap, p, acc)
+            if (left) then
+                do jj = 1, cols
+                    do ii = 1, rows
+                        b(phys(i0 + ii - 1), j0 + jj - 1) = b(phys(i0 + ii - 1), j0 + jj - 1) &
+                            + acc((jj - 1)*tile_mr + ii)
+                    end do
+                end do
+            else
+                ! B^T: the tile's columns run along B's columns
+                do ii = 1, rows
+                    b(j0:j0 + cols - 1, phys(i0 + ii - 1)) = b(j0:j0 + cols - 1, phys(i0 + ii - 1)) &
+                        + acc(ii:ii + (cols - 1)*tile_mr:tile_mr)
+                end do
+            end if
+        end subroutine update_tile
+
+    end subroutine fortnum_dtrsm_packed
+
     ! A panel: rows i0 .. i0+rows-1 of alpha op(A), depth pc .. pc+kc-1, stored
     ! tile_mr per step of depth and zero-padded to the tile height.
     subroutine pack_a_real(ta, a, lda, alpha, i0, rows, pc, kc, ap)
@@ -584,12 +1089,20 @@ contains
 
     ! B panel: columns j0 .. j0+cols-1 of op(B), depth pc .. pc+kc-1, stored
     ! tile_nr per step of depth and zero-padded to the tile width.
-    subroutine pack_b_real(tb, b, ldb, pc, kc, j0, cols, bp)
+    subroutine pack_b_real(tb, b, ldb, pc, kc, j0, cols, bp, alpha)
         logical, intent(in) :: tb
         integer, intent(in) :: ldb, pc, kc, j0, cols
         real(dp), intent(in) :: b(ldb, *)
         real(dp), intent(out) :: bp(tile_nr, kc)
+        !> scales the panel while packing it
+        real(dp), intent(in), optional :: alpha
         integer :: j, p
+        if (present(alpha)) then
+            if (alpha /= 1) then
+                call pack_b_scaled(alpha)
+                return
+            end if
+        end if
         if (cols < tile_nr) bp(cols + 1:, :) = 0
         if (.not. tb) then
             ! a transpose in 2 x 2 blocks, which compilers turn into paired
@@ -613,6 +1126,23 @@ contains
                 bp(1:cols, p) = b(j0:j0 + cols - 1, pc + p - 1)
             end do
         end if
+    contains
+        subroutine pack_b_scaled(f)
+            real(dp), intent(in) :: f
+            integer :: jj, pp
+            if (cols < tile_nr) bp(cols + 1:, :) = 0
+            if (.not. tb) then
+                do jj = 1, cols
+                    do pp = 1, kc
+                        bp(jj, pp) = f*b(pc + pp - 1, j0 + jj - 1)
+                    end do
+                end do
+            else
+                do pp = 1, kc
+                    bp(1:cols, pp) = f*b(j0:j0 + cols - 1, pc + pp - 1)
+                end do
+            end if
+        end subroutine pack_b_scaled
     end subroutine pack_b_real
 
     ! Complex A panel of height half = tile_mr/2: real parts in rows 1..half,
@@ -755,9 +1285,10 @@ contains
 
     integer function thread_count(flops) result(count)
         real(dp), intent(in) :: flops
+        real(dp) :: wanted
         count = 1
-        !$ if (.not. omp_in_parallel()) &
-        !$     count = max(1, min(omp_get_max_threads(), int(min(flops/THREAD_FLOPS, 1.0e6_dp))))
+        wanted = min(flops/THREAD_FLOPS, 1.0e6_dp)
+        !$ if (.not. omp_in_parallel()) count = max(1, min(omp_get_max_threads(), int(wanted)))
     end function thread_count
 
     ! True for a transposed operand. Reference BLAS accepts N, T and C in

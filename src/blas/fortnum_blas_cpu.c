@@ -17,6 +17,8 @@ tile_t fortnum_dtile_avx2_8x6, fortnum_dtile_avx512_24x8;
 tile_c_t fortnum_dtile_avx2_8x6_c, fortnum_dtile_avx512_24x8_c;
 tile_s_t fortnum_dtile_avx2_8x6_sc, fortnum_dtile_avx512_24x8_sc, fortnum_dtile_avx2_8x6_sa, fortnum_dtile_avx512_24x8_sa;
 tile_b_t fortnum_dtile_avx2_8x6_bc, fortnum_dtile_avx512_24x8_bc, fortnum_dtile_avx2_8x6_ba, fortnum_dtile_avx512_24x8_ba;
+void fortnum_dtrsm_avx2_8x6(int64_t k, const double *a, const double *b, double *c, int64_t ldc,
+                            const double *t, double *pb);
 #elif defined(__aarch64__) && !defined(_WIN32)
 tile_t fortnum_dtile_neon_8x6;
 tile_c_t fortnum_dtile_neon_8x6_c;
@@ -57,6 +59,37 @@ static int amx_present(void) {
 }
 #endif
 
+#if defined(__x86_64__) && !defined(_WIN32)
+/* CPUID and XGETBV directly: nvc does not provide GCC's __builtin_cpu_*.
+   Like those builtins, a feature counts only if the OS saves its registers. */
+static void cpuid(unsigned leaf, unsigned sub, unsigned r[4]) {
+    __asm__ volatile("cpuid" : "=a"(r[0]), "=b"(r[1]), "=c"(r[2]), "=d"(r[3])
+                     : "a"(leaf), "c"(sub));
+}
+
+static void cpu_features(int *avx2_fma, int *avx512f) {
+    unsigned r[4], lo, hi, max_leaf;
+    unsigned long long xcr0;
+    int fma, avx;
+
+    *avx2_fma = 0;
+    *avx512f = 0;
+    cpuid(0, 0, r);
+    max_leaf = r[0];
+    if (max_leaf < 7) return;
+    cpuid(1, 0, r);
+    fma = (r[2] >> 12) & 1;
+    avx = (r[2] >> 28) & 1;
+    if (!((r[2] >> 27) & 1) || !avx) return; /* OSXSAVE and AVX */
+    __asm__ volatile("xgetbv" : "=a"(lo), "=d"(hi) : "c"(0));
+    xcr0 = ((unsigned long long)hi << 32) | lo;
+    if ((xcr0 & 0x6) != 0x6) return; /* XMM and YMM state */
+    cpuid(7, 0, r);
+    *avx2_fma = ((r[1] >> 5) & 1) && fma;
+    *avx512f = ((r[1] >> 16) & 1) && (xcr0 & 0xe0) == 0xe0; /* opmask, ZMM */
+}
+#endif
+
 /* Returns NULL when no kernel fits this CPU; *mr and *nr give the tile,
    *update the in-place variant, *strided_update and *strided_acc the
    variants reading A unpacked with a leading dimension. */
@@ -73,9 +106,8 @@ tile_t *fortnum_blas_dtile(int32_t *mr, int32_t *nr, int32_t *isa, tile_c_t **up
     *bstrided_update = NULL;
     *bstrided_acc = NULL;
 #if defined(__x86_64__) && !defined(_WIN32)
-    __builtin_cpu_init();
-    int has512 = __builtin_cpu_supports("avx512f");
-    int has2 = __builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma");
+    int has2, has512;
+    cpu_features(&has2, &has512);
     if (force && strcmp(force, "avx2") == 0) has512 = 0;
     if (has512) {
         *mr = 24; *nr = 8; *isa = 2;
@@ -125,5 +157,15 @@ tile_t *fortnum_blas_dtile(int32_t *mr, int32_t *nr, int32_t *isa, tile_c_t **up
 #else
     (void)force;
 #endif
+    return NULL;
+}
+
+/* The TRSM tile matching the GEMM tile of isa (fortnum_blas_dtile), or NULL
+   where there is none: the solve then runs in Fortran. */
+void *fortnum_blas_dtrsm_tile(int32_t isa) {
+#if defined(__x86_64__) && !defined(_WIN32)
+    if (isa == 1) return (void *)fortnum_dtrsm_avx2_8x6;
+#endif
+    (void)isa;
     return NULL;
 }

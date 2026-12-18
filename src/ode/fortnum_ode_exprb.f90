@@ -43,7 +43,7 @@ module fortnum_ode_exprb
         real(dp) :: min_step = 0.0_dp, max_step = huge(1.0_dp)
         integer :: method = EXPRB32, max_steps = 100000
         logical :: adaptive = .true.
-        type(phi_options_t) :: phi
+        type(phi_options_t) :: phi = phi_options_t()
     end type exprb_options_t
 
     type, public :: exprb_state_t

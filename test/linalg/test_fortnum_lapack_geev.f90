@@ -20,6 +20,7 @@ program test_fortnum_lapack_geev
     call real_known_spectrum(24)
     call real_badly_scaled(40)
     call real_reducible()
+    call near_overflow_reducible(10)
     call real_special()
     call real_schur(50)
     call complex_general(1, 0.3_dp)
@@ -272,6 +273,32 @@ contains
             real_vectors(n, wi, vl), 20*n*eps, 'real reducible')
         call require(any(abs(wr - a(4, 4)) == 0 .and. wi == 0), 'isolated eigenvalue exact')
     end subroutine real_reducible
+
+    ! LAPACK's xDRVEV matrix type 20: zero leading rows and trailing columns
+    ! make balancing deflate, and entries near overflow make the back
+    ! substitution of the eigenvectors grow past the overflow threshold.
+    subroutine near_overflow_reducible(n)
+        integer, intent(in) :: n
+        real(dp) :: a(n, n), wr(n), wi(n), vl(n, n), vr(n, n)
+        complex(dp) :: c(n, n), w(n), ul(n, n), ur(n, n)
+        a = general(n, 0.71_dp)
+        a([1, 2, n], :) = 0
+        a(:, [1, n - 1, n]) = 0
+        a = huge(1.0_dp)*epsilon(1.0_dp)*a
+        call real_driver(n, a, wr, wi, vl, vr, 'near overflow')
+        call check_pairs(n, cmplx(a, 0, qp), lambdas(n, wr, wi), real_vectors(n, wi, vr), &
+            real_vectors(n, wi, vl), 20*n*eps, 'near overflow')
+        call check_normalized(n, real_vectors(n, wi, vr), 'near overflow right vectors')
+        call check_normalized(n, real_vectors(n, wi, vl), 'near overflow left vectors')
+        c = cmplx(a, huge(1.0_dp)*epsilon(1.0_dp)*general(n, 1.3_dp), dp)
+        c([1, 2, n], :) = 0
+        c(:, [1, n - 1, n]) = 0
+        call complex_driver(n, c, w, ul, ur, 'complex near overflow')
+        call check_pairs(n, cmplx(c, kind=qp), cmplx(w, kind=qp), cmplx(ur, kind=qp), &
+            cmplx(ul, kind=qp), 20*n*eps, 'complex near overflow')
+        call check_normalized(n, cmplx(ur, kind=qp), 'complex near overflow right vectors')
+        call check_normalized(n, cmplx(ul, kind=qp), 'complex near overflow left vectors')
+    end subroutine near_overflow_reducible
 
     subroutine real_special()
         real(dp) :: a2(2, 2), wr(2), wi(2), vl(2, 2), vr(2, 2)

@@ -12,11 +12,172 @@
         SCALAR, intent(in) :: a(lda, *)
         SCALAR, intent(inout) :: b(ldb, *)
         real(dp), allocatable :: work(:)
-        integer :: lwork
+        integer :: lwork, nth, nfree, chunk, c0, cn, j
+        logical :: left, upper, notrans, conj, unit
+        character :: tr
+        left = side == 'L' .or. side == 'l'
+        ! small problems: substitution in place, without packing, workspace
+        ! or threads, whose set-up would cost more than the solve
+        if (real(merge(m, n, left), dp)**2*merge(n, m, left) <= TRSM_SMALL_WORK .and. &
+            (merge(n, m, left) <= TRSM_SMALL_RHS .or. &
+            real(merge(m, n, left), dp)**2*merge(n, m, left) <= TRSM_TINY_WORK)) then
+            call tri_flags('TRSM', side, uplo, transa, diag, m, n, lda, ldb, left, upper, &
+                notrans, conj, unit, tr)
+            if (m == 0 .or. n == 0) return
+            if (alpha == ZERO) then
+                do j = 1, n
+                    b(1:m, j) = ZERO
+                end do
+                return
+            end if
+            if (alpha /= ONE) then
+                do j = 1, n
+                    b(1:m, j) = alpha*b(1:m, j)
+                end do
+            end if
+            call small_solve()
+            return
+        end if
+        ! the columns (left) or rows (right) of B are independent: on threads,
+        ! each solves its own chunk with serial GEMMs, without the barriers of
+        ! threaded GEMMs on thin blocks
+        nfree = merge(n, m, left)
+        nth = thread_count(real(SCALAR_WORDS, dp)*nfree*real(merge(m, n, left), dp)**2)
+        nth = min(nth, nfree/TRSM_CHUNK)
+        if (nth > 1) then
+            chunk = (nfree + nth - 1)/nth
+            !$omp parallel do num_threads(nth) schedule(static) private(c0, cn, lwork, work)
+            do c0 = 1, nfree, chunk
+                cn = min(chunk, nfree - c0 + 1)
+                if (left) then
+                    lwork = TRSM_LWORK(side, m, cn, 1)
+                    allocate (work(lwork))
+                    call TRSM_WS(side, uplo, transa, diag, m, cn, alpha, a, lda, b(1, c0), ldb, work, lwork)
+                else
+                    lwork = TRSM_LWORK(side, cn, n, 1)
+                    allocate (work(lwork))
+                    call TRSM_WS(side, uplo, transa, diag, cn, n, alpha, a, lda, b(c0, 1), ldb, work, lwork)
+                end if
+                deallocate (work)
+            end do
+            !$omp end parallel do
+            return
+        end if
         lwork = 0
         if (m > 0 .and. n > 0) lwork = TRSM_LWORK(side, m, n)
         allocate (work(lwork))
         call TRSM_WS(side, uplo, transa, diag, m, n, alpha, a, lda, b, ldb, work, lwork)
+
+    contains
+
+        ! The column-oriented substitutions of reference BLAS xTRSM, alpha
+        ! already applied.
+        subroutine small_solve()
+            integer :: i, k
+            SCALAR :: t, akk
+            if (left .and. notrans) then
+                do j = 1, n
+                    if (upper) then
+                        do k = m, 1, -1
+                            if (b(k, j) == ZERO) cycle
+                            if (.not. unit) b(k, j) = b(k, j)/a(k, k)
+                            b(1:k - 1, j) = b(1:k - 1, j) - b(k, j)*a(1:k - 1, k)
+                        end do
+                    else
+                        do k = 1, m
+                            if (b(k, j) == ZERO) cycle
+                            if (.not. unit) b(k, j) = b(k, j)/a(k, k)
+                            b(k + 1:m, j) = b(k + 1:m, j) - b(k, j)*a(k + 1:m, k)
+                        end do
+                    end if
+                end do
+            else if (left) then
+                do j = 1, n
+                    if (upper) then
+                        do i = 1, m
+                            t = b(i, j) - dot(a(1:i - 1, i), b(1:i - 1, j))
+                            if (.not. unit) t = t/op(a(i, i))
+                            b(i, j) = t
+                        end do
+                    else
+                        do i = m, 1, -1
+                            t = b(i, j) - dot(a(i + 1:m, i), b(i + 1:m, j))
+                            if (.not. unit) t = t/op(a(i, i))
+                            b(i, j) = t
+                        end do
+                    end if
+                end do
+            else if (notrans) then
+                if (upper) then
+                    do j = 1, n
+                        do k = 1, j - 1
+                            if (a(k, j) /= ZERO) b(1:m, j) = b(1:m, j) - a(k, j)*b(1:m, k)
+                        end do
+                        if (.not. unit) b(1:m, j) = b(1:m, j)/a(j, j)
+                    end do
+                else
+                    do j = n, 1, -1
+                        do k = j + 1, n
+                            if (a(k, j) /= ZERO) b(1:m, j) = b(1:m, j) - a(k, j)*b(1:m, k)
+                        end do
+                        if (.not. unit) b(1:m, j) = b(1:m, j)/a(j, j)
+                    end do
+                end if
+            else
+                if (upper) then
+                    do k = n, 1, -1
+                        if (.not. unit) then
+                            akk = op(a(k, k))
+                            b(1:m, k) = b(1:m, k)/akk
+                        end if
+                        do j = 1, k - 1
+                            if (a(j, k) /= ZERO) b(1:m, j) = b(1:m, j) - op(a(j, k))*b(1:m, k)
+                        end do
+                    end do
+                else
+                    do k = 1, n
+                        if (.not. unit) then
+                            akk = op(a(k, k))
+                            b(1:m, k) = b(1:m, k)/akk
+                        end if
+                        do j = k + 1, n
+                            if (a(j, k) /= ZERO) b(1:m, j) = b(1:m, j) - op(a(j, k))*b(1:m, k)
+                        end do
+                    end do
+                end if
+            end if
+        end subroutine small_solve
+
+        ! sum op(x(k)) y(k) in four lanes, so that it vectorizes
+        SCALAR function dot(x, y)
+            SCALAR, intent(in) :: x(:), y(:)
+            SCALAR :: lane(4)
+            integer :: k, n4
+            lane = ZERO
+            n4 = (size(x)/4)*4
+            if (conj) then
+                do k = 1, n4, 4
+                    lane = lane + CONJ(x(k:k + 3))*y(k:k + 3)
+                end do
+            else
+                do k = 1, n4, 4
+                    lane = lane + x(k:k + 3)*y(k:k + 3)
+                end do
+            end if
+            dot = sum(lane)
+            do k = n4 + 1, size(x)
+                dot = dot + op(x(k))*y(k)
+            end do
+        end function dot
+
+        elemental SCALAR function op(x)
+            SCALAR, intent(in) :: x
+            if (conj) then
+                op = CONJ(x)
+            else
+                op = x
+            end if
+        end function op
     end subroutine TRSM
 
     !> Workspace in real(dp) elements that the workspace variant of TRSM
@@ -31,6 +192,13 @@
         else
             lwork = GEMM_LWORK(m, n, n, threads)
         end if
+#ifdef TRSM_PACKED
+        if (side == 'L' .or. side == 'l') then
+            lwork = max(lwork, TRSM_PACKED_LWORK(m, n))
+        else
+            lwork = max(lwork, TRSM_PACKED_LWORK(n, m))
+        end if
+#endif
     end function TRSM_LWORK
 
     !> TRSM with caller-provided workspace work(lwork), lwork at least
@@ -60,6 +228,11 @@
                 b(1:m, j) = alpha*b(1:m, j)
             end do
         end if
+#ifdef TRSM_PACKED
+        ! real data: packed panels on the GEMM register tile, no recursion
+        call TRSM_PACKED(left, upper, notrans, unit, m, n, a, lda, b, ldb, work, lwork)
+        return
+#endif
         if (left) then
             call solve(1, m)
         else
@@ -141,7 +314,7 @@
             integer, intent(in) :: i0, ni
             SCALAR :: t(TRSM_LEAF, TRSM_LEAF)
             SCALAR, pointer, contiguous :: w(:, :)
-            integer :: r, c
+            integer :: r, c, r0, r1, nth
             do c = 1, ni
                 do r = 1, ni
                     if (notrans) then
@@ -153,42 +326,58 @@
                     end if
                 end do
             end do
+            ! the rows (right) or columns (left) of B are independent: chunks of
+            ! them go to threads. Vector updates run at about a tenth of the
+            ! GEMM rate that thread_count assumes, hence the weight.
+            nth = thread_count(10*real(SCALAR_WORDS, dp)*merge(n, m, left)*real(ni, dp)*ni)
             if (left) then
                 ! the rows of B transposed into w, so that each step is a
                 ! vector operation along the columns of B
                 if (lwork < SCALAR_WORDS*n*ni) call argument_error('TRSM', 13)
                 call c_f_pointer(c_loc(work), w, [n, ni])
                 w = transpose(b(i0:i0 + ni - 1, 1:n))
-                if (upper .neqv. notrans) then
-                    do c = 1, ni
-                        if (.not. unit) w(:, c) = w(:, c)/t(c, c)
-                        do r = c + 1, ni
-                            w(:, r) = w(:, r) - w(:, c)*t(r, c)
+                !$omp parallel do num_threads(nth) if(nth > 1) schedule(static) private(r0, r1, c, r)
+                do r0 = 1, n, SUBST_CHUNK
+                    r1 = min(n, r0 + SUBST_CHUNK - 1)
+                    if (upper .neqv. notrans) then
+                        do c = 1, ni
+                            if (.not. unit) w(r0:r1, c) = w(r0:r1, c)/t(c, c)
+                            do r = c + 1, ni
+                                w(r0:r1, r) = w(r0:r1, r) - w(r0:r1, c)*t(r, c)
+                            end do
                         end do
-                    end do
-                else
-                    do c = ni, 1, -1
-                        if (.not. unit) w(:, c) = w(:, c)/t(c, c)
-                        do r = 1, c - 1
-                            w(:, r) = w(:, r) - w(:, c)*t(r, c)
+                    else
+                        do c = ni, 1, -1
+                            if (.not. unit) w(r0:r1, c) = w(r0:r1, c)/t(c, c)
+                            do r = 1, c - 1
+                                w(r0:r1, r) = w(r0:r1, r) - w(r0:r1, c)*t(r, c)
+                            end do
                         end do
-                    end do
-                end if
+                    end if
+                end do
+                !$omp end parallel do
                 b(i0:i0 + ni - 1, 1:n) = transpose(w)
-            else if (upper .eqv. notrans) then
-                do c = 1, ni
-                    if (.not. unit) b(1:m, i0 + c - 1) = b(1:m, i0 + c - 1)/t(c, c)
-                    do r = c + 1, ni
-                        b(1:m, i0 + r - 1) = b(1:m, i0 + r - 1) - b(1:m, i0 + c - 1)*t(c, r)
-                    end do
-                end do
             else
-                do c = ni, 1, -1
-                    if (.not. unit) b(1:m, i0 + c - 1) = b(1:m, i0 + c - 1)/t(c, c)
-                    do r = 1, c - 1
-                        b(1:m, i0 + r - 1) = b(1:m, i0 + r - 1) - b(1:m, i0 + c - 1)*t(c, r)
-                    end do
+                !$omp parallel do num_threads(nth) if(nth > 1) schedule(static) private(r0, r1, c, r)
+                do r0 = 1, m, SUBST_CHUNK
+                    r1 = min(m, r0 + SUBST_CHUNK - 1)
+                    if (upper .eqv. notrans) then
+                        do c = 1, ni
+                            if (.not. unit) b(r0:r1, i0 + c - 1) = b(r0:r1, i0 + c - 1)/t(c, c)
+                            do r = c + 1, ni
+                                b(r0:r1, i0 + r - 1) = b(r0:r1, i0 + r - 1) - b(r0:r1, i0 + c - 1)*t(c, r)
+                            end do
+                        end do
+                    else
+                        do c = ni, 1, -1
+                            if (.not. unit) b(r0:r1, i0 + c - 1) = b(r0:r1, i0 + c - 1)/t(c, c)
+                            do r = 1, c - 1
+                                b(r0:r1, i0 + r - 1) = b(r0:r1, i0 + r - 1) - b(r0:r1, i0 + c - 1)*t(c, r)
+                            end do
+                        end do
+                    end if
                 end do
+                !$omp end parallel do
             end if
         end subroutine substitute
 

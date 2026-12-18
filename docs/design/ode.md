@@ -276,7 +276,7 @@ y_{\rm new}=U+2h\phi_3(hJ)D.
 \]
 
 Here `phi_k` is the entire function defined in the
-[phi-action contract](../api.md#linear-algebra). Euler accepts `U`; exprb32
+[phi-action contract](../site/user/modules.md#linear-algebra). Euler accepts `U`; exprb32
 accepts `y_new`. Each stage makes one `fortnum_phi` action with its coefficient
 vector already scaled by `h` or `2h`. Fixed-step Euler needs only the first
 stage. Adaptive Euler also computes the correction for its error estimate.
