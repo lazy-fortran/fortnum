@@ -26,6 +26,9 @@ program test_fortnum_blas12
             call matrix_vector(13, 11, incs(ix), incs(iy))
         end do
     end do
+    call large_triangular(700, 1)
+    call large_triangular(333, -2)
+    call large_products(900, 700)
     print '(a)', 'level-1 and level-2 BLAS match quad precision'
 
 contains
@@ -258,6 +261,101 @@ contains
             end do
         end do
     end subroutine matrix_vector
+
+    ! Blocked solves above the block order: op(T) x = b with b formed in quad
+    ! precision from a known x, for both triangles, both operations and both
+    ! diagonals.
+    subroutine large_triangular(n, inc)
+        integer, intent(in) :: n, inc
+        real(dp), allocatable :: t(:, :), x(:), b(:)
+        real(qp), allocatable :: bq(:)
+        integer :: i, j, l, d, o
+        logical :: upper, trans, unit
+        allocate (t(n + 3, n), x(n), b(1 + (n - 1)*abs(inc)), bq(n))
+        do j = 1, n
+            do i = 1, n + 3
+                t(i, j) = 0.3_dp*sin(0.37_dp*i + 1.1_dp*j)/sqrt(real(n, dp))
+            end do
+            t(j, j) = 2 + cos(0.2_dp*j)
+        end do
+        do i = 1, n
+            x(i) = cos(0.9_dp*i)
+        end do
+        do l = 1, 2
+            do o = 1, 2
+                do d = 1, 2
+                    upper = l == 1; trans = o == 2; unit = d == 1
+                    do i = 1, n
+                        bq(i) = 0
+                        do j = 1, n
+                            bq(i) = bq(i) + tri_op(t, i, j, upper, trans, unit)*x(j)
+                        end do
+                    end do
+                    b = 0
+                    do i = 1, n
+                        b(pos(i, n, inc)) = real(bq(i), dp)
+                    end do
+                    call fortnum_dtrsv('UL'(l:l), 'NT'(o:o), 'UN'(d:d), n, t, n + 3, b, &
+                        inc)
+                    do i = 1, n
+                        call require(abs(b(pos(i, n, inc)) - x(i)) <= &
+                            64*epsilon(1.0_dp), &
+                            'blocked dtrsv '//'UL'(l:l)//'NT'(o:o)//'UN'(d:d))
+                    end do
+                end do
+            end do
+        end do
+    end subroutine large_triangular
+
+    real(qp) function tri_op(t, i, j, upper, trans, unit)
+        real(dp), intent(in) :: t(:, :)
+        integer, intent(in) :: i, j
+        logical, intent(in) :: upper, trans, unit
+        integer :: r, c
+        r = merge(j, i, trans); c = merge(i, j, trans)
+        if (r == c) then
+            tri_op = merge(1.0_qp, real(t(r, c), qp), unit)
+        else if ((r < c) .eqv. upper) then
+            tri_op = t(r, c)
+        else
+            tri_op = 0
+        end if
+    end function tri_op
+
+    ! Products large enough to use threads, against quad precision.
+    subroutine large_products(m, n)
+        integer, intent(in) :: m, n
+        real(dp), allocatable :: a(:, :), x(:), y(:), z(:)
+        real(qp) :: want
+        integer :: i, j
+        allocate (a(m + 1, n), x(max(m, n)), y(max(m, n)), z(max(m, n)))
+        do j = 1, n
+            do i = 1, m + 1
+                a(i, j) = sin(0.13_dp*i - 0.7_dp*j)
+            end do
+        end do
+        do i = 1, max(m, n)
+            x(i) = cos(0.31_dp*i); z(i) = sin(0.5_dp*i)
+        end do
+        y = z
+        call fortnum_dgemv('N', m, n, 1.5_dp, a, m + 1, x, 1, 0.5_dp, y, 1)
+        do i = 1, m
+            want = 0.5_qp*z(i)
+            do j = 1, n
+                want = want + 1.5_qp*a(i, j)*x(j)
+            end do
+            call require(abs(y(i) - want) <= tol*n, 'threaded dgemv N')
+        end do
+        y = z
+        call fortnum_dgemv('T', m, n, 1.5_dp, a, m + 1, x, 1, 0.5_dp, y, 1)
+        do j = 1, n
+            want = 0.5_qp*z(j)
+            do i = 1, m
+                want = want + 1.5_qp*a(i, j)*x(i)
+            end do
+            call require(abs(y(j) - want) <= tol*m, 'threaded dgemv T')
+        end do
+    end subroutine large_products
 
     real(qp) function sym(s, i, j, upper)
         real(dp), intent(in) :: s(:, :)

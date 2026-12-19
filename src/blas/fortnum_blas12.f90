@@ -5,8 +5,18 @@ module fortnum_blas12
     ! its far end). These routines are memory bound; they are written so the
     ! compiler vectorises the unit-stride paths.
     use fortnum_kinds, only: dp, sp
+    use, intrinsic :: iso_fortran_env, only: int64
+    !$ use omp_lib, only: omp_in_parallel, omp_get_max_threads
     implicit none
     private
+
+    ! Matrix-vector products with at least par_min entries split their rows
+    ! (A x) or columns (A^T x) over threads. Each output element keeps its
+    ! serial summation order, so threading does not change the result.
+    integer(int64), parameter :: par_min = 1048576_int64
+    ! Triangular solves of order above trsv_blk use diagonal blocks of this
+    ! order and matrix-vector products for the off-diagonal blocks.
+    integer, parameter :: trsv_blk = 128
 
     public :: fortnum_ddot, fortnum_sdot, fortnum_zdotc, fortnum_zdotu
     public :: fortnum_daxpy, fortnum_zaxpy, fortnum_dscal, fortnum_zscal, fortnum_zdscal
@@ -389,6 +399,28 @@ contains
         integer, intent(in) :: m, n, lda, incx
         real(dp), intent(in) :: alpha, a(lda, *), x(*)
         real(dp), intent(inout) :: y(*)
+        integer :: b, r0, r1, nb, chunk
+        nb = 1
+        if (int(m, int64)*n >= par_min) then
+            !$ if (.not. omp_in_parallel()) &
+            !$     nb = min(omp_get_max_threads(), max(1, m/64))
+        end if
+        ! One contiguous row range per thread keeps every column streamed.
+        chunk = 8*((m + 8*nb - 1)/(8*nb))
+        !$omp parallel do schedule(static) private(r0, r1) if(nb > 1)
+        do b = 0, nb - 1
+            r0 = b*chunk + 1
+            r1 = min(m, r0 + chunk - 1)
+            if (r0 <= r1) call gemv_n_rows(r0, r1, n, alpha, a, lda, x, incx, y)
+        end do
+        !$omp end parallel do
+    end subroutine gemv_n_unit
+
+    !> y(r0:r1) += alpha A(r0:r1, :) x, four columns at a time.
+    subroutine gemv_n_rows(r0, r1, n, alpha, a, lda, x, incx, y)
+        integer, intent(in) :: r0, r1, n, lda, incx
+        real(dp), intent(in) :: alpha, a(lda, *), x(*)
+        real(dp), intent(inout) :: y(*)
         real(dp) :: t(0:3)
         integer :: j, l
         j = 1
@@ -396,16 +428,16 @@ contains
             do l = 0, 3
                 t(l) = alpha*x(at(j + l, n, incx))
             end do
-            y(1:m) = y(1:m) + t(0)*a(1:m, j) + t(1)*a(1:m, j + 1) + t(2)*a(1:m, j + 2) &
-                + t(3)*a(1:m, j + 3)
+            y(r0:r1) = y(r0:r1) + t(0)*a(r0:r1, j) + t(1)*a(r0:r1, j + 1) &
+                + t(2)*a(r0:r1, j + 2) + t(3)*a(r0:r1, j + 3)
             j = j + 4
         end do
         do while (j <= n)
             t(0) = alpha*x(at(j, n, incx))
-            y(1:m) = y(1:m) + t(0)*a(1:m, j)
+            y(r0:r1) = y(r0:r1) + t(0)*a(r0:r1, j)
             j = j + 1
         end do
-    end subroutine gemv_n_unit
+    end subroutine gemv_n_rows
 
     !> y += alpha A^T x for unit-stride x: four columns at a time, each dot
     !> product in four lanes so that it vectorizes.
@@ -414,10 +446,14 @@ contains
         real(dp), intent(in) :: alpha, a(lda, *), x(*)
         real(dp), intent(inout) :: y(*)
         real(dp) :: s(4, 0:3), xi(4)
-        integer :: i, j, l, m4, jj
+        integer :: i, j, l, m4, jj, g
+        logical :: par
         m4 = (m/4)*4
-        j = 1
-        do while (j <= n)
+        par = int(m, int64)*n >= par_min .and. n > 8
+        !$ if (par) par = .not. omp_in_parallel()
+        !$omp parallel do schedule(static) private(i, j, l, jj, s, xi) if(par)
+        do g = 0, (n - 1)/4
+            j = 4*g + 1
             jj = min(3, n - j)
             s = 0
             do i = 1, m4, 4
@@ -434,8 +470,8 @@ contains
             do l = 0, jj
                 y(at(j + l, n, incy)) = y(at(j + l, n, incy)) + alpha*sum(s(:, l))
             end do
-            j = j + 4
         end do
+        !$omp end parallel do
     end subroutine gemv_t_unit
 
     !> y := alpha op(A) x + beta y, op(A) = A, A^T or A^H; reference ZGEMV.
@@ -581,8 +617,8 @@ contains
         real(dp), intent(in) :: a(lda, *)
         real(dp), intent(inout) :: x(*)
         logical :: upper, notrans, unit
-        integer :: i, l
-        real(dp) :: t
+        real(dp), allocatable :: w(:)
+        integer :: i
         upper = upper_flag(uplo, 'DTRSV')
         notrans = trans == 'N' .or. trans == 'n'
         if (.not. (notrans .or. index('TtCc', trans) > 0)) call argument_error('DTRSV', 2)
@@ -592,32 +628,92 @@ contains
         if (lda < max(1, n)) call argument_error('DTRSV', 6)
         if (incx == 0) call argument_error('DTRSV', 8)
         if (n == 0) return
-        if (upper .eqv. notrans) then
-            ! op(A) upper: back substitution
-            do i = n, 1, -1
-                t = x(at(i, n, incx))
-                do l = i + 1, n
-                    t = t - opa(i, l)*x(at(l, n, incx))
-                end do
-                if (.not. unit) t = t/opa(i, i)
-                x(at(i, n, incx)) = t
-            end do
+        if (incx == 1) then
+            call trsv_unit(upper, notrans, unit, n, a, lda, x)
         else
+            allocate (w(n))
             do i = 1, n
-                t = x(at(i, n, incx))
-                do l = 1, i - 1
-                    t = t - opa(i, l)*x(at(l, n, incx))
-                end do
-                if (.not. unit) t = t/opa(i, i)
-                x(at(i, n, incx)) = t
+                w(i) = x(at(i, n, incx))
+            end do
+            call trsv_unit(upper, notrans, unit, n, a, lda, w)
+            do i = 1, n
+                x(at(i, n, incx)) = w(i)
             end do
         end if
-    contains
-        pure real(dp) function opa(r, c)
-            integer, intent(in) :: r, c
-            opa = merge(a(r, c), a(c, r), notrans)
-        end function opa
     end subroutine fortnum_dtrsv
+
+    !> x := inv(op(A)) x for unit-stride x. Above order trsv_blk the solve
+    !> runs over diagonal blocks, and the off-diagonal blocks enter through
+    !> matrix-vector products, which use threads.
+    subroutine trsv_unit(upper, notrans, unit, n, a, lda, x)
+        logical, intent(in) :: upper, notrans, unit
+        integer, intent(in) :: n, lda
+        real(dp), intent(in) :: a(lda, *)
+        real(dp), intent(inout) :: x(*)
+        integer :: j0, k, r
+        if (n <= trsv_blk) then
+            call trsv_block(upper, notrans, unit, n, a, lda, x)
+            return
+        end if
+        if (upper .eqv. notrans) then
+            ! op(A) upper: blocks from the last one up
+            do j0 = ((n - 1)/trsv_blk)*trsv_blk + 1, 1, -trsv_blk
+                k = min(trsv_blk, n - j0 + 1)
+                r = n - j0 - k + 1
+                if (r > 0) then
+                    if (upper) then
+                        call gemv_n_unit(k, r, -1.0_dp, a(j0, j0 + k), lda, x(j0 + k), &
+                            1, x(j0))
+                    else
+                        call gemv_t_unit(r, k, -1.0_dp, a(j0 + k, j0), lda, x(j0 + k), &
+                            x(j0), 1)
+                    end if
+                end if
+                call trsv_block(upper, notrans, unit, k, a(j0, j0), lda, x(j0))
+            end do
+        else
+            do j0 = 1, n, trsv_blk
+                k = min(trsv_blk, n - j0 + 1)
+                if (j0 > 1 .and. upper) &
+                    call gemv_t_unit(j0 - 1, k, -1.0_dp, a(1, j0), lda, x, x(j0), 1)
+                call trsv_block(upper, notrans, unit, k, a(j0, j0), lda, x(j0))
+                r = n - j0 - k + 1
+                if (r > 0 .and. .not. upper) &
+                    call gemv_n_unit(r, k, -1.0_dp, a(j0 + k, j0), lda, x(j0), 1, &
+                        x(j0 + k))
+            end do
+        end if
+    end subroutine trsv_unit
+
+    !> Unit-stride triangular solve of order k by columns of A.
+    subroutine trsv_block(upper, notrans, unit, k, a, lda, x)
+        logical, intent(in) :: upper, notrans, unit
+        integer, intent(in) :: k, lda
+        real(dp), intent(in) :: a(lda, *)
+        real(dp), intent(inout) :: x(*)
+        integer :: j
+        if (.not. upper .and. notrans) then
+            do j = 1, k
+                if (.not. unit) x(j) = x(j)/a(j, j)
+                x(j + 1:k) = x(j + 1:k) - x(j)*a(j + 1:k, j)
+            end do
+        else if (.not. upper) then
+            do j = k, 1, -1
+                x(j) = x(j) - dot_product(a(j + 1:k, j), x(j + 1:k))
+                if (.not. unit) x(j) = x(j)/a(j, j)
+            end do
+        else if (notrans) then
+            do j = k, 1, -1
+                if (.not. unit) x(j) = x(j)/a(j, j)
+                x(1:j - 1) = x(1:j - 1) - x(j)*a(1:j - 1, j)
+            end do
+        else
+            do j = 1, k
+                x(j) = x(j) - dot_product(a(1:j - 1, j), x(1:j - 1))
+                if (.not. unit) x(j) = x(j)/a(j, j)
+            end do
+        end if
+    end subroutine trsv_block
 
     !> x := inv(op(A)) x, A triangular, op = A, A^T or A^H; reference ZTRSV.
     subroutine fortnum_ztrsv(uplo, trans, diag, n, a, lda, x, incx)
