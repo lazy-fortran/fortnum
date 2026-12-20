@@ -12,7 +12,7 @@ program test_fortnum_ode_ddeabm
 
     use, intrinsic :: iso_fortran_env, only: dp => real64, error_unit
     use fortnum_status, only: fortnum_status_t, status_ok
-    use fortnum_ode_ddeabm, only: ddeabm_state_t, ddeabm_init, &
+    use fortnum_ode_ddeabm, only: ode_solve_ddeabm, ddeabm_state_t, ddeabm_init, &
         ddeabm_integrate_to
     implicit none
 
@@ -23,6 +23,7 @@ program test_fortnum_ode_ddeabm
     call check_linear_system(nfail)
     call check_restart_continuation(nfail)
     call check_tstop_hard_stop(nfail)
+    call check_invalid_tolerance(nfail)
 
     if (nfail > 0) then
         write (error_unit, "(i0,a)") nfail, " test(s) failed"
@@ -195,4 +196,19 @@ contains
                 end if
             end subroutine check_tstop_hard_stop
 
-        end program test_fortnum_ode_ddeabm
+            subroutine check_invalid_tolerance(nfail)
+        !! A negative rtol is a domain error: the driver reports it and leaves
+        !! its outputs unallocated instead of copying an unset endpoint.
+        integer, intent(inout) :: nfail
+        type(fortnum_status_t) :: status
+        real(dp), allocatable :: t_out(:), y_out(:, :)
+
+        call ode_solve_ddeabm(rhs_decay, 0.0_dp, 1.0_dp, [1.0_dp], t_out, y_out, status, &
+            rtol=-1.0_dp)
+        if (status_ok(status) .or. allocated(y_out) .or. allocated(t_out)) then
+            write (error_unit, "(a)") "  invalid tolerance: error not reported"
+            nfail = nfail + 1
+        end if
+    end subroutine check_invalid_tolerance
+
+end program test_fortnum_ode_ddeabm
