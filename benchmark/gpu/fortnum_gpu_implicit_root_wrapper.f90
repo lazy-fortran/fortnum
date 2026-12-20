@@ -21,6 +21,7 @@ contains
 
         !$acc parallel loop present(parameters, directions, roots, tangents, reliable)
         !$omp target teams distribute parallel do &
+        !$omp& private(x, residual, f_x, f_p_tp, iteration) &
         !$omp& map(to: parameters, directions) &
         !$omp& map(from: roots, tangents, reliable)
         do i = 1, n
