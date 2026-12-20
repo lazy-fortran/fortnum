@@ -587,8 +587,8 @@ with LFortran and emscripten and runs the tests under node (see
 `fortnum_lapack_lu` provides LU with partial pivoting, dense and banded, real
 and complex, with reference LAPACK arguments and info codes:
 `fortnum_dgetrf`/`zgetrf` (blocked, trailing update by GEMM), `getf2`,
-`laswp`, `getrs`, `gesv`, `getri`, and the band routines `gbtrf`, `gbtrs`,
-`gbsv`. `fortnum_lapack_chol` provides Cholesky and triangular inverses:
+`laswp`, `getrs`, `gesv`, `getri`, and the band routines `gbtrf` (blocked),
+`gbtf2`, `gbtrs`, `gbsv`. `fortnum_lapack_chol` provides Cholesky and triangular inverses:
 `potrf` (blocked on the rank-k update, GEMM and TRSM), `potf2`, `potrs`,
 `posv`, `potri`, `trtri`, `trtrs` for real and complex, the condition estimate
 `fortnum_dpocon`, the pivoted Cholesky `fortnum_dpstrf`, and the 1-norm

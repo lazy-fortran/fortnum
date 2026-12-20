@@ -344,9 +344,75 @@
         end do
     end subroutine GETRI
 
-    !> Band LU with partial pivoting (xGBTRF/xGBTF2): A(i, j) is
-    !> ab(kl + ku + 1 + i - j, j); rows 1..kl of ab take the fill-in.
+    !> Band LU with partial pivoting (xGBTRF): A(i, j) is
+    !> ab(kl + ku + 1 + i - j, j); rows 1..kl of ab take the fill-in. From
+    !> kl = GBTRF_KL_MIN on, panels of GBTRF_NB columns are factored in a dense
+    !> copy of the rows and columns they reach (kl + GBTRF_NB by
+    !> kl + ku + GBTRF_NB), so that the update of the band is one GEMM per
+    !> panel; GBTF2 below otherwise. Both give the factors of reference LAPACK.
     subroutine GBTRF(m, n, kl, ku, ab, ldab, ipiv, info)
+        integer, intent(in) :: m, n, kl, ku, ldab
+        SCALAR, intent(inout) :: ab(ldab, *)
+        integer, intent(out) :: ipiv(*)
+        integer, intent(out) :: info
+        SCALAR, allocatable :: w(:, :)
+        SCALAR :: t
+        integer :: kv, mn, j, jb, mw, nw, ldw, c, col, r1, r2, k, i, iinfo
+        integer :: piv(GBTRF_NB)
+        if (kl < GBTRF_KL_MIN .or. ldab < 2*kl + ku + 1 .or. m <= 0 .or. n <= 0) then
+            call GBTF2(m, n, kl, ku, ab, ldab, ipiv, info)
+            return
+        end if
+        info = 0
+        kv = kl + ku
+        mn = min(m, n)
+        ab(1:kl, 1:n) = ZERO
+        ldw = kl + GBTRF_NB
+        allocate (w(ldw, kv + GBTRF_NB))
+        do j = 1, mn, GBTRF_NB
+            jb = min(GBTRF_NB, mn - j + 1)
+            mw = min(m, j + jb - 1 + kl) - j + 1
+            nw = min(n, j + jb - 1 + kv) - j + 1
+            ! window row r is row j + r - 1, column c column j + c - 1
+            do c = 1, nw
+                col = j + c - 1
+                r1 = max(1, col - kv - j + 1)
+                r2 = min(mw, col + kl - j + 1)
+                w(1:mw, c) = ZERO
+                if (r1 <= r2) w(r1:r2, c) = ab(kv + j - col + r1:kv + j - col + r2, col)
+            end do
+            call GETRF(mw, jb, w, ldw, piv, iinfo)
+            if (iinfo /= 0 .and. info == 0) info = j - 1 + iinfo
+            if (nw > jb) then
+                call LASWP(nw - jb, w(1, jb + 1), ldw, 1, jb, piv, 1)
+                call TRSM('L', 'L', 'N', 'U', jb, nw - jb, ONE, w, ldw, w(1, jb + 1), &
+                    ldw)
+                if (mw > jb) call GEMM('N', 'N', mw - jb, nw - jb, jb, -ONE, &
+                    w(jb + 1, 1), ldw, w(1, jb + 1), ldw, ONE, w(jb + 1, jb + 1), ldw)
+            end if
+            ! GBTRS applies each interchange just before its own column of L,
+            ! so a column of L must not see the interchanges of later pivots
+            do k = jb, 2, -1
+                if (piv(k) /= k) then
+                    do i = 1, k - 1
+                        t = w(k, i)
+                        w(k, i) = w(piv(k), i)
+                        w(piv(k), i) = t
+                    end do
+                end if
+            end do
+            ipiv(j:j + jb - 1) = piv(1:jb) + j - 1
+            do c = 1, nw
+                col = j + c - 1
+                r1 = max(1, col - kv - j + 1)
+                r2 = min(mw, col + kl - j + 1)
+                if (r1 <= r2) ab(kv + j - col + r1:kv + j - col + r2, col) = w(r1:r2, c)
+            end do
+        end do
+    end subroutine GBTRF
+
+    !> Unblocked band LU (xGBTF2), arguments as GBTRF.
+    subroutine GBTF2(m, n, kl, ku, ab, ldab, ipiv, info)
         integer, intent(in) :: m, n, kl, ku, ldab
         SCALAR, intent(inout) :: ab(ldab, *)
         integer, intent(out) :: ipiv(*)
@@ -412,7 +478,7 @@
                 info = j
             end if
         end do
-    end subroutine GBTRF
+    end subroutine GBTF2
 
     !> Solve op(A) X = B with the band factors of GBTRF; trans N, T or C.
     subroutine GBTRS(trans, n, kl, ku, nrhs, ab, ldab, ipiv, b, ldb, info)
