@@ -67,9 +67,11 @@ contains
         call layout_add(layout, "params", 3, us)
         if (.not. status_ok(us)) error stop "layout_add failed"
 
-        ! Base point.
-        x = [0.5_dp, 1.3_dp, -0.8_dp]
-        call pack_block(layout, x, "params", x, us)
+        ! Base point, packed into the vector from separate values: x may not
+        ! be both the target and the source of pack_block.
+        x = 0
+        call pack_block(layout, x, "params", [0.5_dp, 1.3_dp, -0.8_dp], us)
+        if (.not. status_ok(us)) error stop "pack_block failed"
 
         ! ------------------------------------------------------------ (1) value
         call res_value(3, x, y, layout, st)
