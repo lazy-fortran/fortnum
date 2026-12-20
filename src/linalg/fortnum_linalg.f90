@@ -471,6 +471,7 @@ contains
             end do
         end do
 
+        if (n < 1) return
         if (abs(a(n, n)) <= sing_tol) then
             info = n
             return
