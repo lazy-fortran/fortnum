@@ -23,6 +23,12 @@ program test_fortnum_lapack_lu
     call band_real(40, 3, 2)
     call band_real(9, 0, 4)
     call band_complex(37, 2, 3)
+    ! the blocked band LU: several panels, a partial last one, kl > ku and kl < ku
+    call band_real(700, 70, 90)
+    call band_complex(600, 150, 65)
+    call band_blocked(530, 530, 96, 70)
+    call band_blocked(530, 470, 64, 130)
+    call band_blocked(400, 450, 80, 30)
     call interchanges(50, 70, 1)
     call interchanges(50, 70, -1)
     call interchanges(1500, 1400, 1)
@@ -289,5 +295,39 @@ contains
             call require(info == 0 .and. zbackward(a, x, b, tr) <= 16*n*eps, 'zgbtrs '//tr)
         end do
     end subroutine band_complex
+
+    ! blocked and unblocked band LU of one m x n matrix: the same interchanges
+    ! and the same factors to rounding
+    subroutine band_blocked(m, n, kl, ku)
+        integer, intent(in) :: m, n, kl, ku
+        real(dp) :: re(m, n), im(m, n)
+        complex(dp) :: ab(2*kl + ku + 1, n), ab2(2*kl + ku + 1, n)
+        integer :: ipiv(min(m, n)), ipiv2(min(m, n)), info, info2, i, j
+        call fill(re, 0.37_dp)
+        call fill(im, 0.71_dp)
+        ab = (5.0_dp, 5.0_dp)
+        do j = 1, n
+            do i = max(1, j - ku), min(m, j + kl)
+                ab(kl + ku + 1 + i - j, j) = cmplx(re(i, j), im(i, j), dp)
+            end do
+        end do
+        ab2 = ab
+        call fortnum_zgbtrf(m, n, kl, ku, ab, size(ab, 1), ipiv, info)
+        call fortnum_zgbtf2(m, n, kl, ku, ab2, size(ab2, 1), ipiv2, info2)
+        call require(info == 0 .and. info2 == 0, 'zgbtrf and zgbtf2 info')
+        call require(all(ipiv == ipiv2), 'blocked and unblocked interchanges agree')
+        ! entries of rows 1 .. m only: the others are never referenced; the
+        ! largest difference is 7e-14 of the largest entry
+        do j = 1, n
+            do i = 1, 2*kl + ku + 1
+                if (j + i - kl - ku - 1 < 1 .or. j + i - kl - ku - 1 > m) then
+                    ab(i, j) = 0
+                    ab2(i, j) = 0
+                end if
+            end do
+        end do
+        call require(maxval(abs(ab - ab2)) <= 1e-10_dp*maxval(abs(ab2)), &
+            'blocked and unblocked factors agree')
+    end subroutine band_blocked
 
 end program test_fortnum_lapack_lu

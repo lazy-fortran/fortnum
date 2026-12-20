@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `fortnum_lapack_lu`: from `kl = 64` on, `gbtrf` factors panels of 128
+  columns in a dense window with one GEMM per panel; `gbtf2` is the unblocked
+  factorisation. Complex, `n = 40000`, `kl = ku = 768`, 16 threads of an M3
+  Ultra: 2.1 s instead of 12.6 s, with the same interchanges.
 - `fortnum_tensor_bspline`: batches below 64 points are evaluated without a
   thread team; a single-point call took 1.1e-4 s on 8 threads and now takes
   6e-7 s.
