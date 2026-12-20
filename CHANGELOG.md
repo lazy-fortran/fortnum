@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `fortnum_ode_rkc`: second-order Runge-Kutta-Chebyshev steps with `s`
+  stages and damping `eps` for complex systems, the formulas of Sommeijer,
+  Shampine and Verwer's RKC; real stability interval `[-beta, 0]` with
+  `beta = 0.6534 (s^2 - 1)` at `eps = 2/13`.
 - `fortnum_lapack_lu`: from `kl = 64` on, `gbtrf` factors panels of 128
   columns in a dense window with one GEMM per panel; `gbtf2` is the unblocked
   factorisation. Complex, `n = 40000`, `kl = ku = 768`, 16 threads of an M3
