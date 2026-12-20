@@ -20,6 +20,17 @@ target_sources(fortnum PRIVATE
     linalg/fortnum_refinement.f90)
 target_link_libraries(fortnum PUBLIC fortgen_runtime)
 
+target_sources(fortnum PRIVATE gpu/fortnum_metal.f90)
+if(FORTNUM_METAL)
+    target_sources(fortnum PRIVATE gpu/fortnum_metal.m)
+    set_source_files_properties(gpu/fortnum_metal.m PROPERTIES
+        COMPILE_OPTIONS "-fobjc-arc")
+    target_link_options(fortnum PUBLIC "LINKER:-framework,Metal"
+        "LINKER:-framework,Foundation")
+else()
+    target_sources(fortnum PRIVATE gpu/fortnum_metal_absent.c)
+endif()
+
 target_sources(fortnum PRIVATE
     ${FORTNUM_BUILD_SELECTION_SOURCE}
     # module sources (alphabetical, one per line; append here)
