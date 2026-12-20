@@ -13,7 +13,7 @@ program test_fortnum_ode_vode
 
     use, intrinsic :: iso_fortran_env, only: dp => real64, error_unit
     use fortnum_status, only: fortnum_status_t, status_ok
-    use fortnum_ode_vode, only: vode_state_t, vode_init, vode_integrate_to
+    use fortnum_ode_vode, only: ode_solve_vode, vode_state_t, vode_init, vode_integrate_to
     implicit none
 
     real(dp), parameter :: PI = 3.14159265358979323846264338327950288_dp
@@ -27,6 +27,7 @@ program test_fortnum_ode_vode
     call check_roots_after_the_first(nfail)
     call check_two_event_root(nfail)
     call check_restart_continuation(nfail)
+    call check_invalid_tolerance(nfail)
 
     if (nfail > 0) then
         write (error_unit, "(i0,a)") nfail, " test(s) failed"
@@ -384,4 +385,19 @@ contains
                             end if
                         end subroutine check_restart_continuation
 
-                    end program test_fortnum_ode_vode
+                        subroutine check_invalid_tolerance(nfail)
+        !! A negative rtol is a domain error: the driver reports it and leaves
+        !! its outputs unallocated instead of copying an unset endpoint.
+        integer, intent(inout) :: nfail
+        type(fortnum_status_t) :: status
+        real(dp), allocatable :: t_out(:), y_out(:, :)
+
+        call ode_solve_vode(rhs_decay, 0.0_dp, 1.0_dp, [1.0_dp], t_out, y_out, status, &
+            rtol=-1.0_dp)
+        if (status_ok(status) .or. allocated(y_out) .or. allocated(t_out)) then
+            write (error_unit, "(a)") "  invalid tolerance: error not reported"
+            nfail = nfail + 1
+        end if
+    end subroutine check_invalid_tolerance
+
+end program test_fortnum_ode_vode

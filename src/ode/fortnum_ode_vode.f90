@@ -26,7 +26,7 @@ module fortnum_ode_vode
     !   public dispatch in fortnum_ode treats vode as a primal-only method.
 
     use, intrinsic :: iso_fortran_env, only: dp => real64
-    use fortnum_status, only: fortnum_status_t, status_set, &
+    use fortnum_status, only: fortnum_status_t, status_set, status_ok, &
         FORTNUM_OK, FORTNUM_DOMAIN_ERROR, FORTNUM_CONVERGENCE_ERROR
     use fortnum_ode, only: ode_rhs_t, ode_event_t
     implicit none
@@ -410,6 +410,8 @@ contains
 
         call vode_init(st, size(y0), t0, y0)
         call vode_integrate_to(rhs, st, t1, rt, at, yend, status)
+        ! On failure yend may be unallocated; the outputs stay unallocated.
+        if (.not. status_ok(status)) return
 
         allocate(t_out(2))
         allocate(y_out(size(y0), 2))
