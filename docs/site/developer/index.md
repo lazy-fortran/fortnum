@@ -70,6 +70,7 @@ generates the register tiles of the native BLAS.
 | [ODEs](https://github.com/lazy-fortran/fortnum/blob/main/docs/design/ode.md) | solver state, events, traces, sensitivities |
 | [Geometric time integration](https://github.com/lazy-fortran/fortnum/blob/main/docs/design/geometric_time.md) | structure-preserving integrators and their products |
 | [Random numbers](https://github.com/lazy-fortran/fortnum/blob/main/docs/design/rng.md) | explicit state, stream splitting, reproducibility |
+| [Testing support](https://github.com/lazy-fortran/fortnum/blob/main/docs/design/testing.md) | reference tables, convergence studies, property-based tests |
 | [Verified computing](https://github.com/lazy-fortran/fortnum/blob/main/docs/design/verified.md) | enclosure semantics, inventory, module layout |
 | [Error-control primitives](https://github.com/lazy-fortran/fortnum/blob/main/docs/design/error-control-primitives.md) | interval matrix actions, sampled norm bounds |
 | [Gram factors](https://github.com/lazy-fortran/fortnum/blob/main/docs/design/gram_factors.md) | rectangular roots and semidefinite reconstruction |
