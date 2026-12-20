@@ -35,6 +35,7 @@ module fortnum_quadrature
     public :: gauss_legendre_vjp
     public :: gauss_legendre_grad
     public :: gauss_gen_laguerre
+    public :: gauss_hermite
 
 contains
 
@@ -265,6 +266,29 @@ contains
         x = diag
         w = mu0*z*z
     end subroutine gauss_gen_laguerre
+
+    !> Gauss-Hermite rule for the weight exp(-x^2) on the real line
+    !> (Golub-Welsch): Jacobi matrix with zero diagonal and subdiagonal
+    !> sqrt(k/2), zeroth moment sqrt(pi). Nodes ascending.
+    pure subroutine gauss_hermite(n, x, w)
+        integer,  intent(in)  :: n
+        real(dp), intent(out) :: x(n), w(n)
+
+        real(dp) :: diag(n), offdiag(n), z(n)
+        integer  :: k
+
+        if (n < 1) error stop "fortnum_quadrature: n must be >= 1"
+        diag = 0.0_dp
+        offdiag(1) = 0.0_dp
+        do k = 2, n
+            offdiag(k) = sqrt(real(k - 1, dp)/2.0_dp)
+        end do
+        z = 0.0_dp
+        z(1) = 1.0_dp
+        call tridiag_ql_first(n, diag, offdiag, z)
+        x = diag
+        w = sqrt(acos(-1.0_dp))*z*z
+    end subroutine gauss_hermite
 
     !> Implicit-shift QL for a symmetric tridiagonal matrix, tracking only the
     !> first row of the accumulated eigenvector matrix (EISPACK imtql2 reduced
