@@ -29,6 +29,7 @@ cmake --install build
 | `FORTNUM_ENZYME_REQUIRED` | off | Fail if the requested Enzyme toolchain is unavailable |
 | `FORTNUM_ENABLE_OPENMP` | on | Link host OpenMP for the Krylov vector kernels when available |
 | `FORTNUM_GPU_BACKEND` | `NONE` | `NONE`, `OPENACC` or `OPENMP` |
+| `FORTNUM_METAL` | off | Build the Apple Metal compute layer `fortnum_metal` (macOS) |
 
 `-DBUILD_TESTING=OFF` turns the tests off as well. When fortnum is added to
 another CMake project, its tests are not part of that build, and fortnum leaves
@@ -38,6 +39,10 @@ the consumer's `BUILD_TESTING` and CTest setup alone. To run them there, pass
 Selecting an unavailable GPU backend fails configuration, and GPU execution never
 falls back silently to the host. OpenMP GPU builds currently require the NVIDIA
 HPC SDK `nvfortran` compiler.
+
+`FORTNUM_METAL=ON` compiles the Objective-C part of `fortnum_metal` with the
+system C compiler and links the Metal and Foundation frameworks. Without it,
+and in fpm builds, `metal_init` returns `FORTNUM_NOT_IMPLEMENTED`.
 
 ### Quad precision
 

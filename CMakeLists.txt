@@ -42,6 +42,15 @@ set(FORTNUM_DERIVATIVE_BENCHMARK_RECORDS
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(FortnumGpuBackend)
+
+option(FORTNUM_METAL "Build the Apple Metal compute layer (macOS)" OFF)
+if(FORTNUM_METAL)
+    if(NOT APPLE)
+        message(FATAL_ERROR "FORTNUM_METAL requires macOS")
+    endif()
+    enable_language(OBJC)
+endif()
+
 include(FortnumBenchmarkSelection)
 if(FORTNUM_USE_BENCHMARK_SELECTION)
     fortnum_read_benchmark_selection(

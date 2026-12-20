@@ -91,6 +91,20 @@ add_executable(
 target_link_libraries(test_gpu_batch_wrappers PRIVATE fortnum)
 add_test(NAME gpu_batch_wrappers COMMAND test_gpu_batch_wrappers)
 
+# Metal device test: reported as skipped (exit 77) without a Metal device or
+# with FORTNUM_METAL=OFF.
+add_library(fortnum_metal_marker_rhs OBJECT
+    "${PROJECT_SOURCE_DIR}/benchmark/gpu/fortnum_metal_marker_rhs.f90")
+target_link_libraries(fortnum_metal_marker_rhs PUBLIC fortnum OpenMP::OpenMP_Fortran)
+add_executable(test_metal_marker_rhs
+    "${PROJECT_SOURCE_DIR}/benchmark/gpu/test_metal_marker_rhs.f90")
+target_link_libraries(test_metal_marker_rhs PRIVATE fortnum_metal_marker_rhs)
+add_test(NAME metal_marker_rhs COMMAND test_metal_marker_rhs)
+set_tests_properties(metal_marker_rhs PROPERTIES SKIP_RETURN_CODE 77)
+add_executable(bench_metal_marker_rhs
+    "${PROJECT_SOURCE_DIR}/benchmark/gpu/bench_metal_marker_rhs.f90")
+target_link_libraries(bench_metal_marker_rhs PRIVATE fortnum_metal_marker_rhs)
+
 add_executable(test_fortnum_smoke test_fortnum_smoke.f90)
 target_link_libraries(test_fortnum_smoke PRIVATE fortnum)
 add_test(NAME fortnum_smoke COMMAND test_fortnum_smoke)

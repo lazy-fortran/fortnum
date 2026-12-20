@@ -39,6 +39,29 @@ host compile and, where `nvcc` and a device exist, a device run.
 This is the useful part of a Kokkos-like design without a container library,
 execution-space framework, task graph, memory manager, or runtime scheduler.
 
+## Apple Metal layer
+
+`fortnum_metal` is an explicit device API for Apple GPUs, separate from the
+offload backends: a context with device and command queue, shared-storage
+buffers that the host maps with `c_f_pointer`, kernels compiled at run time
+from Metal Shading Language source, one-dimensional launches with buffer
+arguments, and `metal_synchronize`. Launches between two synchronizations run
+in order in one command buffer, and each sees the writes of the previous ones.
+
+Apple GPUs have no float64 in compute kernels, so Metal kernels compute in
+float32. Kernels compile in Metal's safe math mode, which keeps IEEE rounding
+and forbids reassociation, so float32 rounding-error bounds hold on the
+device. A Metal kernel is validated against a float64 host computation within
+such a bound.
+
+`benchmark/gpu/fortnum_metal_marker_rhs.f90` is the first kernel: the delta-f
+marker right-hand side `dx_p = -i k v_p x_p - i (k v_p - om_p) j0_p f` with
+`f = sum_q j0_q x_q / (N den)`, the sum in two passes (tree partial sums per
+threadgroup of 256, then one threadgroup). CTest `metal_marker_rhs` compares
+it at N = 200000 with the float64 OpenMP reference within worst-case rounding
+bounds and reports skipped without a Metal device or with
+`FORTNUM_METAL=OFF`. `bench_metal_marker_rhs` measures both.
+
 ## Device-leaf contract
 
 A device leaf has:
