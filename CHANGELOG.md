@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `fortnum_ode_bdf`: the option `atol_each` gives every unknown its own
+  absolute tolerance, for unknowns of different size.
 - `fortnum_ode_rkc`: second-order Runge-Kutta-Chebyshev steps with `s`
   stages and damping `eps` for complex systems, the formulas of Sommeijer,
   Shampine and Verwer's RKC; real stability interval `[-beta, 0]` with
