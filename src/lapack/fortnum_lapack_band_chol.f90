@@ -167,7 +167,8 @@ contains
         logical :: upper
         call check(uplo, n, kd, nrhs, ldab, ldb, 6, upper, info)
         if (info /= 0 .or. n == 0 .or. nrhs == 0) return
-        if (kd < nb_min) then
+        ! One column pays for packing the panels without reusing them.
+        if (kd < nb_min .or. nrhs == 1) then
             do k = 1, nrhs
                 call unblocked_pbtrs(upper, n, kd, ab, ldab, b(:, k))
             end do

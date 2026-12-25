@@ -80,6 +80,11 @@ contains
         backward = maxval(abs(r))/(maxval(sum(abs(a0), 2))*maxval(abs(x)) + maxval(abs(b)))
         call require(backward <= 10*epsilon(1.0_dp)*sqrt(real(kd + 1, dp)), &
             'band solve backward error')
+        r = b(:, :1)
+        call fortnum_dpbtrs(uplo, n, kd, 1, ab, kd + 1, r, n, info)
+        call require(maxval(abs(r(:, 1) - x(:, 1))) <= &
+            100*epsilon(1.0_dp)*sqrt(real(kd + 1, dp))*maxval(abs(x(:, 1))), &
+            'one column equals the block solve')
         call fortnum_dposv(uplo, n, 2, a, n, b, n, info)
         call require(info == 0, 'dposv info')
         call require(maxval(abs(x - b)) <= 100*n*epsilon(1.0_dp)*maxval(abs(b)), &
