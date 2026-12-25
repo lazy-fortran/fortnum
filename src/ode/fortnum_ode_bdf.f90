@@ -47,6 +47,9 @@ module fortnum_ode_bdf
         integer :: max_steps = 100000, max_newton = 12
         integer :: max_krylov = 200, restart = 30, max_backtracks = 10
         logical :: adaptive = .true.
+        !> absolute tolerance of each unknown, instead of atol, for unknowns of
+        !> different size
+        real(dp), allocatable :: atol_each(:)
     end type bdf_options_t
 
     type, public :: bdf_state_t
@@ -162,6 +165,10 @@ contains
         if (options%max_steps < 1 .or. options%max_newton < 1) return
         if (options%restart < 1 .or. options%max_krylov < options%restart) return
         if (options%max_backtracks < 0) return
+        if (allocated(options%atol_each)) then
+            if (.not. all(ieee_is_finite(options%atol_each))) return
+            if (any(options%atol_each <= 0.0_dp)) return
+        end if
         valid = .true.
     end function valid_options
 
@@ -215,6 +222,9 @@ contains
         n = size(state%y)
         if (n < 1 .or. size(state%previous_y) /= n) return
         if (size(state%derivative) /= n) return
+        if (allocated(options%atol_each)) then
+            if (size(options%atol_each) /= n) return
+        end if
         if (.not. all(ieee_is_finite(state%y))) return
         if (.not. all(ieee_is_finite(state%previous_y))) return
         if (.not. all(ieee_is_finite(state%derivative))) return
@@ -279,7 +289,7 @@ contains
             end if
             error = 0.0_dp
             if (options%adaptive) then
-                weights = options%atol + options%rtol*max(abs(state%y), abs(high))
+                call error_weights(options, state%y, high, weights)
                 call bdf_error(high, prediction, milne, estimate)
                 error = norm2(estimate/weights)/sqrt(real(n, dp))
             end if
@@ -321,6 +331,19 @@ contains
                 work, report, failure)
         end subroutine solve_step
     end subroutine bdf_integrate_to
+
+    pure subroutine error_weights(options, a, b, weights)
+        type(bdf_options_t), intent(in) :: options
+        real(dp), intent(in) :: a(:), b(:)
+        real(dp), intent(out) :: weights(:)
+
+        weights = options%rtol*max(abs(a), abs(b))
+        if (allocated(options%atol_each)) then
+            weights = weights + options%atol_each
+        else
+            weights = weights + options%atol
+        end if
+    end subroutine error_weights
 
     subroutine initial_derivative(problem, state, options, report, failure)
         class(bdf_problem_t), intent(inout), target :: problem
@@ -411,7 +434,7 @@ contains
             if (info /= KRYLOV_OK .or. preconditioner%status /= 0) return
             work%d = rnorm*work%d
             if (.not. all(ieee_is_finite(work%d))) return
-            work%rhs = options%atol + options%rtol*max(abs(base), abs(x))
+            call error_weights(options, base, x, work%rhs)
             correction_norm = norm2(work%d/work%rhs)/sqrt(real(size(x), dp))
             small = correction_norm <= options%newton_tolerance
             damping = 1.0_dp

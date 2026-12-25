@@ -184,6 +184,7 @@ program test_fortnum_ode_bdf
     call check_estimator()
     call check_variable_steps()
     call check_error_control()
+    call check_componentwise_tolerance()
     call check_robertson_cost()
     call check_diffusion()
     call check_failures()
@@ -525,6 +526,45 @@ contains
             previous_error = error
         end do
     end subroutine check_error_control
+
+    subroutine check_componentwise_tolerance()
+        ! The small second concentration of Robertson's problem follows its own
+        ! tolerance, not those of the two large ones.
+        type(problem_t) :: problem
+        type(bdf_options_t) :: options
+        type(bdf_state_t) :: state
+        type(bdf_report_t) :: report
+        type(fortnum_status_t) :: status
+        real(dp) :: coarse(3), fine(3), reference(3), error(3, 2)
+        integer :: k
+
+        call dense_reference(1.0_dp, 20000, coarse)
+        call dense_reference(1.0_dp, 40000, fine)
+        reference = (4*fine - coarse)/3
+        problem%mode = 3
+        options%rtol = 0
+        options%initial_step = 1.0e-3_dp
+        do k = 1, 2
+            options%atol_each = [1.0e-2_dp, 1.0e-10_dp, 1.0e-2_dp]
+            if (k == 2) options%atol_each(:2) = options%atol_each(2:1:-1)
+            call bdf_init(state, 0.0_dp, [1.0_dp, 0.0_dp, 0.0_dp], options, status)
+            call bdf_integrate_to(problem, state, 1.0_dp, options, report, status)
+            call require(status%code == FORTNUM_OK, 'componentwise tolerance solve')
+            error(:, k) = abs(state%y - reference)
+            print '(a,3es11.3,a,i0)', 'componentwise tolerance: errors', error(:, k), &
+                ' steps=', report%accepted
+            ! The errors of the steps add up at most.
+            call require(error(3 - k, k) < report%accepted*1.0e-10_dp, &
+                'component with the tight tolerance')
+        end do
+        call require(error(1, 1) > 10*error(1, 2), 'the tolerances belong to their components')
+        options%atol_each = [1.0e-2_dp, 1.0e-10_dp]
+        call bdf_integrate_to(problem, state, 2.0_dp, options, report, status)
+        call require(status%code == FORTNUM_DOMAIN_ERROR, 'tolerance for each unknown')
+        options%atol_each = [1.0e-2_dp, 0.0_dp, 1.0e-2_dp]
+        call bdf_init(state, 0.0_dp, [1.0_dp, 0.0_dp, 0.0_dp], options, status)
+        call require(status%code == FORTNUM_DOMAIN_ERROR, 'positive tolerances')
+    end subroutine check_componentwise_tolerance
 
     subroutine check_robertson_cost()
         type(problem_t) :: problem
