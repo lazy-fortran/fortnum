@@ -1,5 +1,5 @@
 ! Generator: gen_verified_midpoint; do not edit.
-! Generator revision: fortsym@eee5157a663fa884c498867ada8df47ba50feb6a
+! Generator revision: fortsym@2eee78fcc39912949f5ab697c718ff3ee1746274
 ! cost: {
 !   "n_sym": {"flops": 17, "adds": 6, "muls": 7, "divs": 3, "transcendental": {}},
 !   "n_emit": {"flops": 17, "instructions": 17},
