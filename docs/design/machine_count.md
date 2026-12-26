@@ -72,8 +72,7 @@ the benchmark machine get full attribution.
 
 ## Acceptance demonstration
 
-For the generated determinant-2 JVP kernel
-(`src/generated/fortnum_det2_jvp_kernel.f90`), compiled with
+For the determinant-2 JVP in this order of terms, compiled with
 `gfortran -O3 -march=x86-64-v3`:
 
 ```

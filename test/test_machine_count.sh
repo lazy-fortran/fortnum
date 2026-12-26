@@ -23,12 +23,25 @@ set -euo pipefail
 
 source_root=${1:?repository root is required}
 collector="${source_root}/benchmark/collect_machine_count.py"
-kernel="${source_root}/src/generated/fortnum_det2_jvp_kernel.f90"
 
 command -v python3 >/dev/null 2>&1 || { echo "python3 absent; N_machine not measured"; exit 0; }
 
 temp_dir=$(mktemp -d)
 trap 'rm -rf "${temp_dir}"' EXIT
+
+# Not the generated kernel: a generator may regroup it, which changes how many
+# operations fuse, while the counts here hold for exactly this expression.
+kernel="${temp_dir}/det2.f90"
+cat > "${kernel}" <<'FORTRAN'
+pure subroutine det2_jvp(a, b, c, d, va, vb, vc, vd, jvp)
+    use, intrinsic :: iso_fortran_env, only: dp => real64
+    implicit none
+    real(dp), intent(in) :: a, b, c, d, va, vb, vc, vd
+    real(dp), intent(out) :: jvp
+
+    jvp = a*vd - b*vc - c*vb + d*va
+end subroutine det2_jvp
+FORTRAN
 fail=0
 measured=0
 
