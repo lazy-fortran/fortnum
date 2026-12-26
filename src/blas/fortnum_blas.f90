@@ -85,9 +85,11 @@ module fortnum_blas
     !> Largest tile (rows times columns) any emitted kernel uses.
     integer, parameter :: MAX_TILE = 512
     !> Products with at most this many columns read A unpacked.
-    ! fortnum_dgemm multiplies directly up to this many multiply-adds: the
-    ! blocked kernel's workspace, packing and threads cost more there.
-    real(dp), parameter :: GEMM_SMALL_WORK = 512.0_dp
+    ! fortnum_dgemm multiplies directly up to this many multiply-adds, set with
+    ! the tile: workspace, packing and threads of the blocked kernel cost more
+    ! there, above all where the product fills only a part of a large tile.
+    integer, parameter :: GEMM_SMALL_MAX = 4096
+    integer, save :: gemm_small = 512
     !> fortnum_dgemm keeps workspaces up to this many words on the stack.
     integer, parameter :: GEMM_STACK_WORDS = 16384
     integer, parameter :: THIN_N = 96
@@ -157,6 +159,7 @@ contains
                 kc_depth = 2048
                 mc_rows = 128
                 nc_cols = 2048
+                gemm_small = GEMM_SMALL_MAX
             end if
             call get_environment_variable('FORTNUM_BLAS_PROFILE', status=status)
             profile = status == 0
@@ -176,7 +179,8 @@ contains
         real(dp), intent(inout) :: c(ldc, *)
         real(dp), allocatable :: work(:)
         integer :: lwork
-        if (real(m, dp)*n*k <= GEMM_SMALL_WORK) then
+        call select_tile()
+        if (real(m, dp)*n*k <= gemm_small) then
             call dgemm_small(transa, transb, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc)
             return
         end if
@@ -198,17 +202,16 @@ contains
         end subroutine with_stack
     end subroutine fortnum_dgemm
 
-    !> fortnum_dgemm for small products: the loops of reference DGEMM, with
-    !> neither workspace nor packing nor threads.
+    !> fortnum_dgemm for small products, with neither workspace nor threads.
     subroutine dgemm_small(transa, transb, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc)
         character, intent(in) :: transa, transb
         integer, intent(in) :: m, n, k, lda, ldb, ldc
         real(dp), intent(in) :: alpha, beta
         real(dp), intent(in) :: a(lda, *), b(ldb, *)
         real(dp), intent(inout) :: c(ldc, *)
+        real(dp) :: ac(GEMM_SMALL_MAX), bc(GEMM_SMALL_MAX)
         logical :: ta, tb
         integer :: i, j, l
-        real(dp) :: t
         ta = transposed(transa, 'fortnum_dgemm', 1, .false.)
         tb = transposed(transb, 'fortnum_dgemm', 2, .false.)
         call check_sizes('fortnum_dgemm', ta, tb, m, n, k, lda, ldb, ldc)
@@ -220,33 +223,85 @@ contains
             else if (beta /= 1) then
                 c(1:m, j) = beta*c(1:m, j)
             end if
-            if (alpha == 0) cycle
-            if (.not. ta) then
-                do l = 1, k
-                    if (tb) then
-                        t = alpha*b(j, l)
-                    else
-                        t = alpha*b(l, j)
-                    end if
-                    c(1:m, j) = c(1:m, j) + t*a(1:m, l)
-                end do
-            else
-                do i = 1, m
-                    t = 0
-                    if (tb) then
-                        do l = 1, k
-                            t = t + a(l, i)*b(j, l)
-                        end do
-                    else
-                        do l = 1, k
-                            t = t + a(l, i)*b(l, j)
-                        end do
-                    end if
-                    c(i, j) = c(i, j) + alpha*t
-                end do
-            end if
         end do
+        if (alpha == 0 .or. k == 0) return
+        ! at most GEMM_SMALL_MAX elements each, and copied only where needed
+        if (ta) then
+            do l = 1, k
+                do i = 1, m
+                    ac(i + (l - 1)*m) = a(l, i)
+                end do
+            end do
+        end if
+        if (tb) then
+            do j = 1, n
+                do l = 1, k
+                    bc(l + (j - 1)*k) = alpha*b(j, l)
+                end do
+            end do
+        else if (alpha /= 1) then
+            do j = 1, n
+                do l = 1, k
+                    bc(l + (j - 1)*k) = alpha*b(l, j)
+                end do
+            end do
+        end if
+        if (ta .and. (tb .or. alpha /= 1)) then
+            call add_product(m, n, k, ac, m, bc, k, c, ldc)
+        else if (ta) then
+            call add_product(m, n, k, ac, m, b, ldb, c, ldc)
+        else if (tb .or. alpha /= 1) then
+            call add_product(m, n, k, a, lda, bc, k, c, ldc)
+        else
+            call add_product(m, n, k, a, lda, b, ldb, c, ldc)
+        end if
     end subroutine dgemm_small
+
+    !> C := A B + C in tiles of 4 x 4 that stay in the registers of every CPU,
+    !> the last rows and columns one by one.
+    subroutine add_product(m, n, k, a, lda, b, ldb, c, ldc)
+        integer, intent(in) :: m, n, k, lda, ldb, ldc
+        real(dp), intent(in) :: a(lda, *), b(ldb, *)
+        real(dp), intent(inout) :: c(ldc, *)
+        real(dp) :: c1(4), c2(4), c3(4), c4(4), column(4), t
+        integer :: i, j, l, jj
+        do j = 1, n - 3, 4
+            do i = 1, m - 3, 4
+                c1 = 0
+                c2 = 0
+                c3 = 0
+                c4 = 0
+                do l = 1, k
+                    column = a(i:i + 3, l)
+                    c1 = c1 + column*b(l, j)
+                    c2 = c2 + column*b(l, j + 1)
+                    c3 = c3 + column*b(l, j + 2)
+                    c4 = c4 + column*b(l, j + 3)
+                end do
+                c(i:i + 3, j) = c(i:i + 3, j) + c1
+                c(i:i + 3, j + 1) = c(i:i + 3, j + 1) + c2
+                c(i:i + 3, j + 2) = c(i:i + 3, j + 2) + c3
+                c(i:i + 3, j + 3) = c(i:i + 3, j + 3) + c4
+            end do
+            do i = m - mod(m, 4) + 1, m
+                do jj = j, j + 3
+                    t = 0
+                    do l = 1, k
+                        t = t + a(i, l)*b(l, jj)
+                    end do
+                    c(i, jj) = c(i, jj) + t
+                end do
+            end do
+        end do
+        do j = n - mod(n, 4) + 1, n
+            do l = 1, k
+                t = b(l, j)
+                do i = 1, m
+                    c(i, j) = c(i, j) + t*a(i, l)
+                end do
+            end do
+        end do
+    end subroutine add_product
 
     !> C := alpha op(A) op(B) + beta C on the triangle uplo ('L' or 'U') of the
     !> square C (m = n) only; the other triangle is not touched. The core of
