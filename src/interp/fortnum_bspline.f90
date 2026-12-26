@@ -61,7 +61,7 @@ module fortnum_bspline
     ! mutable state exists, so two workspaces never race.
     type :: bspline_workspace_t
         integer               :: order  = 0 ! spline order k (degree + 1)
-        integer               :: nbreak = 0 ! number of breakpoints
+        integer               :: nbreak = 0 ! number of breakpoints, repeated ones counted
         integer               :: ncoef  = 0 ! number of basis funcs = nbreak+k-2
         real(dp), allocatable :: knots(:) ! augmented knot vector, length nbreak+2(k-1)
         logical               :: knots_set = .false.
@@ -101,14 +101,16 @@ contains
     end subroutine bspline_init
 
     ! Build the augmented (clamped) knot vector from nbreak breakpoints. The
-    ! first and last breakpoint are repeated with multiplicity order; the
-    ! interior breakpoints appear once. Breakpoints must be strictly increasing.
+    ! first and last breakpoint are repeated with multiplicity order. An interior
+    ! breakpoint given r times is a knot of multiplicity r, r < order, where the
+    ! splines have order - 1 - r continuous derivatives: r = order - 1 leaves
+    ! them continuous with a free jump of the slope.
     subroutine bspline_set_knots(ws, breakpts, status)
         type(bspline_workspace_t), intent(inout) :: ws
         real(dp),                  intent(in)     :: breakpts(:)
         type(fortnum_status_t),    intent(out)    :: status
 
-        integer :: k, m, i, pos
+        integer :: k, m, i, pos, r
 
         call status_set(status, FORTNUM_OK, "")
         if (ws%order < 2 .or. ws%nbreak < 2) then
@@ -120,9 +122,19 @@ contains
             return
         end if
         do i = 2, ws%nbreak
-            if (breakpts(i) <= breakpts(i-1)) then
+            if (.not. breakpts(i) >= breakpts(i-1)) then
                 call status_set(status, FORTNUM_DOMAIN_ERROR, &
-                    "bspline: breakpoints must be strictly increasing")
+                    "bspline: breakpoints must not decrease")
+                return
+            end if
+        end do
+        do i = 1, ws%nbreak
+            r = count(breakpts == breakpts(i))
+            if (r == 1) cycle
+            if (r >= ws%order .or. breakpts(i) == breakpts(1) .or. &
+                breakpts(i) == breakpts(ws%nbreak)) then
+                call status_set(status, FORTNUM_DOMAIN_ERROR, "bspline: only interior "// &
+                    "breakpoints may repeat, fewer times than the order")
                 return
             end if
         end do
@@ -133,7 +145,7 @@ contains
         do i = 1, k
             ws%knots(i) = breakpts(1)
         end do
-        ! Interior breakpoints 2..m-1, single multiplicity.
+        ! Interior breakpoints 2..m-1 as given.
         pos = k
         do i = 2, m - 1
             pos = pos + 1
