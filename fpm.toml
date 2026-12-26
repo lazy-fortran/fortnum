@@ -14,7 +14,7 @@ openmp = "*"
 
 [dev-dependencies]
 test-drive = { git = "https://github.com/fortran-lang/test-drive.git", rev = "791484a79a24cbc00be6f74e53c6e030cb75efe2" }
-fortplot = { git = "https://github.com/lazy-fortran/fortplot.git", rev = "676ef2ab31ac24376250150c3496bfe7a8fe1416" }
+fortplot = { git = "https://github.com/lazy-fortran/fortplot.git", rev = "29464c018da27b18f87b6c5fa1c83b3ebcda33a3" }
 
 # C sources are not recognized as programs by automatic discovery.
 # Declare this entry point so it is not linked into every Fortran test.
