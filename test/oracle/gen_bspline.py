@@ -79,8 +79,10 @@ def basis_table(breakpts: np.ndarray, order: int, xs, max_deriv: int):
                 c = np.zeros(ncoef)
                 c[i] = 1.0
                 spl = BSpline(t, c, degree, extrapolate=False)
-                if d == 0:
-                    vals[i] = spl(x)
+                if d == 0 or len(np.unique(breakpts)) < len(breakpts):
+                    # SciPy has no derivative spline across a repeated knot,
+                    # only its value at a point.
+                    vals[i] = spl(x, nu=d)
                 else:
                     vals[i] = spl.derivative(d)(x)
             # BSpline returns nan just outside support with extrapolate=False;
@@ -105,6 +107,9 @@ def make_cases():
     # Case 3: uniform breakpoints, order 4 (control / interior-multiplicity-1).
     b3 = np.linspace(0.0, 1.0, 6)
     cases.append((4, b3))
+    # Case 4: an interior breakpoint of multiplicity order - 1, where the slope
+    # of the splines may jump, next to one of multiplicity 2.
+    cases.append((4, np.array([0.0, 0.2, 0.45, 0.45, 0.45, 0.7, 0.7, 1.0])))
     return cases
 
 
