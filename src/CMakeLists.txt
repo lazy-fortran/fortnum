@@ -37,6 +37,7 @@ target_sources(fortnum PRIVATE
     blas/fortnum_blas.f90
     blas/fortnum_blas12.f90
     blas/fortnum_blas3.F90
+    blas/fortnum_matmul.f90
     lapack/fortnum_lapack_lu.F90
     lapack/fortnum_lapack_chol.F90
     lapack/fortnum_lapack_band_chol.f90

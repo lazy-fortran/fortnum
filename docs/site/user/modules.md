@@ -567,6 +567,19 @@ extensions stops with an error. `fortnum_blas3` adds the level-3 routines
 copy, swap, overflow-safe norms, sums of magnitudes (DASUM, DZASUM), IxAMAX, DROT, GEMV, DSYMV, ZHEMV, TRSV, DGER,
 ZGERU, ZGERC), all with reference BLAS arguments.
 
+`fortnum_matmul` puts them behind the intrinsic function:
+
+```fortran
+use fortnum_matmul, only: matmul
+c = matmul(transpose(a), b)
+```
+
+Double precision products, real or complex, then run on GEMM and real
+matrix-vector products on GEMV. All other kinds stay with the compiler. A
+transpose is read in place and not copied. Without any change of the source,
+gfortran calls the `dgemm` of the library `fortnum_lapack77` for products above
+30 x 30 with `-fexternal-blas`.
+
 GEMM and TRSM allocate their packing buffers on each call. For code that
 must not call the allocator during a computation, `fortnum_dgemm_ws`,
 `fortnum_zgemm_ws`, `fortnum_dtrsm_ws` and `fortnum_ztrsm_ws` take the

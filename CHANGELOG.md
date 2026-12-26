@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `fortnum_matmul`: the intrinsic `matmul` on GEMM and GEMV for double
+  precision, reading a transpose in place.
+- `fortnum_dgemv` without a parallel region for one thread, which took about
+  200 ns per call: `n = 16` on a Ryzen 9 5950X at 11 instead of 1.2 GFLOP/s.
+  Transposed products of `n = 256` run at 15 instead of 9 GFLOP/s.
+- `fortnum_dgemm`: small products run on 4 x 4 blocks, on Apple's AMX up to
+  4096 multiply-adds. `n = 12` on an M3 Ultra: 28 instead of 4 GFLOP/s.
 - `fortnum_ode_bdf`: the option `atol_each` gives every unknown its own
   absolute tolerance, for unknowns of different size.
 - `fortnum_ode_rkc`: second-order Runge-Kutta-Chebyshev steps with `s`

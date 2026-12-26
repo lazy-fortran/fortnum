@@ -843,6 +843,11 @@ target_link_libraries(test_fortnum_blas12 PRIVATE fortnum)
 add_test(NAME fortnum_blas12 COMMAND test_fortnum_blas12)
 fortnum_require_real128(test_fortnum_blas12:fortnum_blas12)
 
+add_executable(test_fortnum_matmul linalg/test_fortnum_matmul.f90)
+target_link_libraries(test_fortnum_matmul PRIVATE fortnum)
+add_test(NAME fortnum_matmul COMMAND test_fortnum_matmul)
+fortnum_require_real128(test_fortnum_matmul:fortnum_matmul)
+
 add_executable(test_fortnum_blas3_threaded linalg/test_fortnum_blas3_threaded.f90)
 target_link_libraries(test_fortnum_blas3_threaded PRIVATE fortnum)
 add_test(NAME fortnum_blas3_threaded COMMAND test_fortnum_blas3_threaded)

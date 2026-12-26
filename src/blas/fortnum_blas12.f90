@@ -405,9 +405,14 @@ contains
             !$ if (.not. omp_in_parallel()) &
             !$     nb = min(omp_get_max_threads(), max(1, m/64))
         end if
+        ! A parallel region costs more than a small product, even with one thread.
+        if (nb == 1) then
+            call gemv_n_rows(1, m, n, alpha, a, lda, x, incx, y)
+            return
+        end if
         ! One contiguous row range per thread keeps every column streamed.
         chunk = 8*((m + 8*nb - 1)/(8*nb))
-        !$omp parallel do schedule(static) private(r0, r1) if(nb > 1)
+        !$omp parallel do schedule(static) private(r0, r1)
         do b = 0, nb - 1
             r0 = b*chunk + 1
             r1 = min(m, r0 + chunk - 1)
@@ -422,57 +427,83 @@ contains
         real(dp), intent(in) :: alpha, a(lda, *), x(*)
         real(dp), intent(inout) :: y(*)
         real(dp) :: t(0:3)
-        integer :: j, l
+        integer :: i, j, l
         j = 1
         do while (j + 3 <= n)
             do l = 0, 3
                 t(l) = alpha*x(at(j + l, n, incx))
             end do
-            y(r0:r1) = y(r0:r1) + t(0)*a(r0:r1, j) + t(1)*a(r0:r1, j + 1) &
-                + t(2)*a(r0:r1, j + 2) + t(3)*a(r0:r1, j + 3)
+            !$omp simd
+            do i = r0, r1
+                y(i) = y(i) + t(0)*a(i, j) + t(1)*a(i, j + 1) + t(2)*a(i, j + 2) + t(3)*a(i, j + 3)
+            end do
             j = j + 4
         end do
         do while (j <= n)
             t(0) = alpha*x(at(j, n, incx))
-            y(r0:r1) = y(r0:r1) + t(0)*a(r0:r1, j)
+            !$omp simd
+            do i = r0, r1
+                y(i) = y(i) + t(0)*a(i, j)
+            end do
             j = j + 1
         end do
     end subroutine gemv_n_rows
 
-    !> y += alpha A^T x for unit-stride x: four columns at a time, each dot
-    !> product in four lanes so that it vectorizes.
+    !> y += alpha A^T x for unit-stride x, four columns at a time.
     subroutine gemv_t_unit(m, n, alpha, a, lda, x, y, incy)
         integer, intent(in) :: m, n, lda, incy
         real(dp), intent(in) :: alpha, a(lda, *), x(*)
         real(dp), intent(inout) :: y(*)
-        real(dp) :: s(4, 0:3), xi(4)
-        integer :: i, j, l, m4, jj, g
+        integer :: j
         logical :: par
-        m4 = (m/4)*4
         par = int(m, int64)*n >= par_min .and. n > 8
         !$ if (par) par = .not. omp_in_parallel()
-        !$omp parallel do schedule(static) private(i, j, l, jj, s, xi) if(par)
-        do g = 0, (n - 1)/4
-            j = 4*g + 1
-            jj = min(3, n - j)
-            s = 0
-            do i = 1, m4, 4
-                xi = x(i:i + 3)
-                do l = 0, jj
-                    s(:, l) = s(:, l) + a(i:i + 3, j + l)*xi
-                end do
+        if (par) then
+            !$omp parallel do schedule(static)
+            do j = 1, n, 4
+                call gemv_t_columns(j, min(j + 3, n), m, n, alpha, a, lda, x, y, incy)
             end do
-            do i = m4 + 1, m
-                do l = 0, jj
-                    s(1, l) = s(1, l) + a(i, j + l)*x(i)
-                end do
+            !$omp end parallel do
+        else
+            do j = 1, n, 4
+                call gemv_t_columns(j, min(j + 3, n), m, n, alpha, a, lda, x, y, incy)
             end do
-            do l = 0, jj
-                y(at(j + l, n, incy)) = y(at(j + l, n, incy)) + alpha*sum(s(:, l))
-            end do
-        end do
-        !$omp end parallel do
+        end if
     end subroutine gemv_t_unit
+
+    subroutine gemv_t_columns(j0, j1, m, n, alpha, a, lda, x, y, incy)
+        integer, intent(in) :: j0, j1, m, n, lda, incy
+        real(dp), intent(in) :: alpha, a(lda, *), x(*)
+        real(dp), intent(inout) :: y(*)
+        real(dp) :: s(4), s1, s2, s3, s4
+        integer :: i, j
+        s1 = 0
+        s2 = 0
+        s3 = 0
+        s4 = 0
+        if (j1 == j0 + 3) then
+            !$omp simd reduction(+:s1, s2, s3, s4)
+            do i = 1, m
+                s1 = s1 + a(i, j0)*x(i)
+                s2 = s2 + a(i, j0 + 1)*x(i)
+                s3 = s3 + a(i, j0 + 2)*x(i)
+                s4 = s4 + a(i, j0 + 3)*x(i)
+            end do
+            s = [s1, s2, s3, s4]
+        else
+            do j = j0, j1
+                s1 = 0
+                !$omp simd reduction(+:s1)
+                do i = 1, m
+                    s1 = s1 + a(i, j)*x(i)
+                end do
+                s(j - j0 + 1) = s1
+            end do
+        end if
+        do j = j0, j1
+            y(at(j, n, incy)) = y(at(j, n, incy)) + alpha*s(j - j0 + 1)
+        end do
+    end subroutine gemv_t_columns
 
     !> y := alpha op(A) x + beta y, op(A) = A, A^T or A^H; reference ZGEMV.
     subroutine fortnum_zgemv(trans, m, n, alpha, a, lda, x, incx, beta, y, incy)
