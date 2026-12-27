@@ -62,8 +62,7 @@ program test_fortnum_multiroot_hybrids_warm
     ! with a residual noise floor above ftol.  A garbage warm estimate must
     ! still converge (refresh after poor steps), a mismatched size is
     ! ignored, and only non-finite factors are dropped after a failure.
-    use, intrinsic :: iso_fortran_env, only: dp => real64, int64, error_unit
-    use, intrinsic :: ieee_arithmetic, only: ieee_value, ieee_quiet_nan
+    use, intrinsic :: iso_fortran_env, only: dp => real64, error_unit
     use fortnum_multiroot, only: multiroot_hybrids, multiroot_hybrids_warm_t
     use fortnum_status, only: fortnum_status_t, FORTNUM_OK
     use fortnum_multiroot_hybrids_warm_callbacks, only: system_fn, nan_residual, noise, nfev

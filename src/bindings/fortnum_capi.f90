@@ -41,7 +41,7 @@ module fortnum_capi
     use fortnum_multiroot, only: multiroot_hybrid, deriv_central, argsort
 
     use fortnum_ode, only: ode_problem_t, ode_workspace_t, ode_solution_t
-    use fortnum_ode_dop853, only: ode_integrate_dop, ode_solve_dop
+    use fortnum_ode_dop853, only: ode_integrate_dop
 
     implicit none
     private

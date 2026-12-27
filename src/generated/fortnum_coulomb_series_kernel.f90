@@ -21,7 +21,6 @@ contains
 ! }
 
 pure subroutine coulomb_series_step(n, eta, rho, f1, f2, v1, v2, fn, vn)
-    use, intrinsic :: iso_fortran_env, only: dp => real64
     implicit none
     real(real128), intent(in) :: n, eta, rho, f1, f2, v1, v2
     real(real128), intent(out) :: fn, vn

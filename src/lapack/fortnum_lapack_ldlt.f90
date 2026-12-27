@@ -8,7 +8,7 @@ module fortnum_lapack_ldlt
     ! interchanging k+1 (k-1) and p. Interchanges touch only the part not yet
     ! factored, so the stored L is that of LAPACK's xSYTF2.
     use fortnum_kinds, only: dp
-    use fortnum_blas, only: fortnum_dgemm, fortnum_dgemm_triangle
+    use fortnum_blas, only: fortnum_dgemm_triangle
     use fortnum_blas12, only: fortnum_dgemv
     implicit none
     private

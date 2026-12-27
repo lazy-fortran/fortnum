@@ -28,7 +28,7 @@ program test_fortnum_blas_workspace_slow
 
     ! tile selection and the OpenMP thread pool are set up once, before counting
     allocate (warm(400, 400), source=1.0_dp)
-    call fortnum_dgemm('N', 'N', 400, 400, 400, 1.0_dp, warm, 400, warm, 400, 0.0_dp, warm, 400)
+    call fortnum_dgemm('N', 'N', 400, 400, 400, 1.0_dp, (warm), 400, (warm), 400, 0.0_dp, warm, 400)
     do threads = 1, 2
         do s = 1, size(shapes, 2)
             do i = 1, 2

@@ -105,7 +105,7 @@ program test_fortnum_fgmres
     !! stagnation behaviour against dense LU oracles.
     use, intrinsic :: iso_fortran_env, only: dp => real64, error_unit
     use fortnum_krylov, only: complex_fgmres_operator, real_fgmres_operator, &
-        real_gmres_operator, KRYLOV_OK, KRYLOV_STAGNATION
+        KRYLOV_OK, KRYLOV_STAGNATION
     use fortnum_linalg, only: dense_solve, LINALG_OK
     use fortnum_fgmres_callbacks, only: a_mv, c_id, c_mv, c_pc, double_sum, id_pc, inner_pc, jacobi_pc, rot_id, rot_mv, spd_mv, spd_pc, cm, cinv, a, n, rot, sum_calls, spd, spd_inv
     implicit none

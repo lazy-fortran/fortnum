@@ -486,7 +486,7 @@ contains
         call exprb_integrate_to(p, s, 0.0_dp, o, r, status)
         call require(status%code == FORTNUM_OK, 'reverse integration')
         call require(abs(s%y(1) - 1) < 3.0e-5_dp, 'reverse exact oracle')
-        call exprb_integrate_to(p, s, s%t, o, r, status)
+        call exprb_integrate_to(p, s, (s%t), o, r, status)
         call require(r%accepted == 0, 'equal endpoint no-op')
         o%method = EXPRB_EULER
         call exprb_init(s, 0.0_dp, [1.0_dp], o, status)

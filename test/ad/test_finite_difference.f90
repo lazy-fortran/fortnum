@@ -4,8 +4,7 @@ program test_finite_difference
     ! componentwise quadratic (J diagonal, linear in x). The reference kernels
     ! live here, not in fortnum, so the test validates the harness itself.
     use, intrinsic :: iso_fortran_env, only: dp => real64, error_unit
-    use fortnum_ad_test_utils, only: check_jvp_vs_fd, fd_jvp_step, &
-        rel_err
+    use fortnum_ad_test_utils, only: check_jvp_vs_fd, fd_jvp_step
     implicit none
 
     integer :: nfail

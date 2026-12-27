@@ -53,7 +53,7 @@ contains
 end module scalar_wrapper_primals
 
 program test_scalar_wrappers
-    use, intrinsic :: iso_c_binding, only: c_double, c_int64_t
+    use, intrinsic :: iso_c_binding, only: c_int64_t
     use, intrinsic :: iso_fortran_env, only: dp => real64
     use fortnum_enzyme_fixture_support, only: collect_fixture_samples, &
         fixture_peak_rss_bytes, fixture_sample_count, fixture_timer_t, &
