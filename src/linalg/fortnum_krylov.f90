@@ -809,7 +809,7 @@ contains
                     hessenberg(previous, inner) = temporary
                 end do
                 call real_givens( &
-                    hessenberg(inner, inner), &
+                    (hessenberg(inner, inner)), &
                     hessenberg(inner + 1, inner), givens_cosine(inner), &
                     givens_sine(inner), hessenberg(inner, inner))
                 hessenberg(inner + 1, inner) = 0.0_dp
@@ -998,7 +998,7 @@ contains
                     hessenberg(previous, inner) = temporary
                 end do
                 call complex_givens( &
-                    hessenberg(inner, inner), &
+                    (hessenberg(inner, inner)), &
                     hessenberg(inner + 1, inner), givens_cosine(inner), &
                     givens_sine(inner), hessenberg(inner, inner))
                 hessenberg(inner + 1, inner) = cmplx(0.0_dp, 0.0_dp, dp)
@@ -1167,7 +1167,7 @@ contains
                     hessenberg(previous, inner) = temporary
                 end do
                 call real_givens( &
-                    hessenberg(inner, inner), &
+                    (hessenberg(inner, inner)), &
                     hessenberg(inner + 1, inner), givens_cosine(inner), &
                     givens_sine(inner), hessenberg(inner, inner))
                 hessenberg(inner + 1, inner) = 0.0_dp
@@ -1372,7 +1372,7 @@ contains
                     hessenberg(previous, inner) = temporary
                 end do
                 call complex_givens( &
-                    hessenberg(inner, inner), &
+                    (hessenberg(inner, inner)), &
                     hessenberg(inner + 1, inner), givens_cosine(inner), &
                     givens_sine(inner), hessenberg(inner, inner))
                 hessenberg(inner + 1, inner) = cmplx(0.0_dp, 0.0_dp, dp)

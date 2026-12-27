@@ -59,7 +59,7 @@ program test_fortnum_multiroot_hybrids_step_tol
     ! with it the solve must succeed within step_tol of the oracle root and
     ! need fewer evaluations.  Without noise it must agree with the ftol
     ! solve to step_tol, and a step_tol of zero must change nothing.
-    use, intrinsic :: iso_fortran_env, only: dp => real64, int64, error_unit
+    use, intrinsic :: iso_fortran_env, only: dp => real64, error_unit
     use fortnum_multiroot, only: multiroot_hybrids, multiroot_hybrids_warm_t
     use fortnum_status, only: fortnum_status_t, FORTNUM_OK
     use fortnum_multiroot_hybrids_step_tol_callbacks, only: system_fn, noise, nfev

@@ -20,7 +20,6 @@ end module
 
 program test_sampled_norm
     use, intrinsic :: iso_fortran_env, only: dp => real64, qp => real128, i64 => int64
-    use fortnum_interval, only: interval_t, ipoint
     use fortnum_rng, only: rng_t, rng_seed
     use fortnum_status, only: fortnum_status_t
     use fortnum_sampled_norm

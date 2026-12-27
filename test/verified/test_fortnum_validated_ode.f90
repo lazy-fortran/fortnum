@@ -311,7 +311,7 @@ program test_fortnum_validated_ode
         stop_crossed, stop_avoided
     use test_fortnum_validated_ode_fixtures, only: rotation_rhs_t, &
         shear_rhs_t, exp_rhs_t, logistic_rhs_t, pendulum_rhs_t, &
-        exact_rotation, exact_shear, exact_logistic, exact_logistic_jac, &
+        exact_rotation, exact_shear, exact_logistic_jac, &
         rotation_section_y2, pendulum_section_y1, elliptic_k_agm, qcos, qsin, &
         rotation_halfplane_section
     implicit none

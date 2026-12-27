@@ -87,7 +87,7 @@ contains
     end subroutine eigenvectors
 
     subroutine hsein_arguments()
-        complex(dp) :: h(2, 2), w(2), v(2, 2), work(8)
+        complex(dp) :: h(2, 2), w(2), u(2, 2), v(2, 2), work(8)
         real(dp) :: rwork(2)
         logical :: select(2)
         integer :: m, info, ifl(2), ifr(2)
@@ -95,10 +95,10 @@ contains
         h = 0
         w = 0
         select = .true.
-        call fortnum_zhsein('X', 'Q', 'N', select, 2, h, 2, w, v, 2, v, 2, 2, m, work, rwork, &
+        call fortnum_zhsein('X', 'Q', 'N', select, 2, h, 2, w, u, 2, v, 2, 2, m, work, rwork, &
                             ifl, ifr, info)
         call require(info == -1, 'zhsein rejects side')
-        call fortnum_zhsein('R', 'Q', 'N', select, 2, h, 2, w, v, 2, v, 2, 1, m, work, rwork, &
+        call fortnum_zhsein('R', 'Q', 'N', select, 2, h, 2, w, u, 2, v, 2, 1, m, work, rwork, &
                             ifl, ifr, info)
         call require(info == -13 .and. m == 2, 'zhsein rejects mm < m')
     end subroutine hsein_arguments

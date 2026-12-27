@@ -75,7 +75,7 @@ program test_ode_multi_tangent
         ode_integrate, ode_integrate_jvp, ode_integrate_jvp_multi
     use fortnum_ode_cash_karp, only: cash_karp_step
     use fortnum_status, only: fortnum_status_t, status_ok
-    use ode_multi_tangent_callbacks, only: rhs, tangent, tangents, np, m, direction, active, vp, p, n
+    use ode_multi_tangent_callbacks, only: rhs, tangent, tangents, m, direction, active, vp, p, n
     implicit none
 
     real(dp) :: y0(n), s0(n, m)

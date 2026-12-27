@@ -407,7 +407,7 @@ contains
     end subroutine rotations
 
     subroutine argument_errors()
-        complex(dp) :: a(2, 2), z(2, 2), w(2), work(4)
+        complex(dp) :: a(2, 2), y(2, 2), z(2, 2), w(2), work(4)
         real(dp) :: rwork(2)
         logical :: bwork(2)
         integer :: sdim, info, m
@@ -434,15 +434,15 @@ contains
         call require(info == -7, 'ztrexc: ifst')
         call fortnum_ztrexc('V', 2, a, 2, z, 2, 1, 0, info)
         call require(info == -8, 'ztrexc: ilst')
-        call fortnum_ztrevc('X', 'A', bwork, 2, a, 2, z, 2, z, 2, 2, m, work, rwork, info)
+        call fortnum_ztrevc('X', 'A', bwork, 2, a, 2, z, 2, y, 2, 2, m, work, rwork, info)
         call require(info == -1, 'ztrevc: side')
-        call fortnum_ztrevc('R', 'X', bwork, 2, a, 2, z, 2, z, 2, 2, m, work, rwork, info)
+        call fortnum_ztrevc('R', 'X', bwork, 2, a, 2, z, 2, y, 2, 2, m, work, rwork, info)
         call require(info == -2, 'ztrevc: howmny')
-        call fortnum_ztrevc('L', 'A', bwork, 2, a, 2, z, 1, z, 2, 2, m, work, rwork, info)
+        call fortnum_ztrevc('L', 'A', bwork, 2, a, 2, z, 1, y, 2, 2, m, work, rwork, info)
         call require(info == -8, 'ztrevc: ldvl')
-        call fortnum_ztrevc('R', 'A', bwork, 2, a, 2, z, 2, z, 1, 2, m, work, rwork, info)
+        call fortnum_ztrevc('R', 'A', bwork, 2, a, 2, z, 2, y, 1, 2, m, work, rwork, info)
         call require(info == -10, 'ztrevc: ldvr')
-        call fortnum_ztrevc('R', 'A', bwork, 2, a, 2, z, 2, z, 2, 1, m, work, rwork, info)
+        call fortnum_ztrevc('R', 'A', bwork, 2, a, 2, z, 2, y, 2, 1, m, work, rwork, info)
         call require(info == -11, 'ztrevc: mm')
     end subroutine argument_errors
 

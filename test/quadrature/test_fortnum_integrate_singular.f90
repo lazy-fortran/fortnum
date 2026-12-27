@@ -76,8 +76,7 @@ program test_fortnum_integrate_singular
 
     use, intrinsic :: iso_fortran_env, only: dp => real64, error_unit
     use fortnum_status, only: fortnum_status_t, status_ok, &
-        FORTNUM_OK, FORTNUM_DOMAIN_ERROR, &
-        FORTNUM_CONVERGENCE_ERROR
+        FORTNUM_DOMAIN_ERROR
     use fortnum_integrate, only: integrate_qags, integrate_qagp, &
         integrate_qagiu, integrate_workspace_t, &
         integrate_epstab_t, integrate_result_t

@@ -13,7 +13,7 @@ program test_fortnum_fseries
     use fortnum_fseries, only: fseries_t, fs_zero, fs_trig, fs_add, fs_sub, &
         fs_scale, fs_l1_hi, fs_mul, fs_mul_fast, fs_dtheta, fs_inner_w, &
         fs_inner_w_fast, fs_inverse, fs_fft_size, fseries2d_t, fs2_zero, &
-        fs2_trig, fs2_trig_tail, fs2_add, fs2_sup_hi, fs2_wnorm_hi, fs2_mul, &
+        fs2_trig_tail, fs2_add, fs2_sup_hi, fs2_wnorm_hi, fs2_mul, &
         fs2_mul_fast, fs2_dtheta, fs2_dphi, fs2_inner_w, fs2_inner_w_fast, &
         fs2_inverse
     implicit none

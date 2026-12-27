@@ -235,7 +235,7 @@ contains
                             rel_err
                         use test_ode_ad_kernels, only: set_linear, set_scalar, &
                             prim_y0, jvp_y0, vjp_y0, prim_scalar_k, jvp_scalar_k, &
-                            A2, expm_Av, t1_lin
+                            expm_Av
                         implicit none
 
                         integer :: nfail

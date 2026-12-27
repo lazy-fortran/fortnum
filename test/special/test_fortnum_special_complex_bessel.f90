@@ -6,7 +6,7 @@ program test_fortnum_special_complex_bessel
     use fortnum_status, only: fortnum_status_t, status_ok
     use fortnum_special_complex_bessel, only: bessel_j_complex, &
         bessel_i_complex, bessel_i_complex_array, bessel_k_complex, &
-        bessel_k_complex_array, hankel_h1_real
+        hankel_h1_real
 
     implicit none
 
