@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `fortnum_tensor_bspline`: batches below 64 points no longer enter a parallel
+  region. A single-point gradient of six components takes 0.87 instead of
+  1.99 us on one thread of a Ryzen 9 5950X, 1.3 instead of 3.0 us on each of 8.
 - `fortnum_matmul`: the intrinsic `matmul` on GEMM and GEMV for double
   precision, reading a transpose in place.
 - `fortnum_dgemv` without a parallel region for one thread, which took about
