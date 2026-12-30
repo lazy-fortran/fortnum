@@ -196,7 +196,7 @@ Generate the GPU figures:
 ```bash
 output_dir=$(mktemp -d)
 cd benchmark/report
-fo exec plot_gpu_report \
+fo run plot_gpu_report \
   data/gpu_batch_scaling.csv \
   data/gpu_active_scaling.csv \
   data/gpu_profile.csv \

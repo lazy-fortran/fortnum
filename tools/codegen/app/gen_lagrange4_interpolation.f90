@@ -110,7 +110,7 @@ contains
         spec%generator = str("gen_lagrange4_interpolation")
         spec%generator_revision = str(fortsym_revision())
         spec%regenerate_command = str( &
-            "cd tools/codegen && fo exec gen_lagrange4_interpolation")
+            "cd tools/codegen && fo run gen_lagrange4_interpolation")
         spec%pure_procedure = .true.
         spec%openmp_declare_target = .true.
         spec%openacc_routine_seq = .true.
@@ -186,7 +186,7 @@ contains
         spec%generator = str("gen_lagrange4_interpolation")
         spec%generator_revision = str(fortsym_revision())
         spec%regenerate_command = str( &
-            "cd tools/codegen && fo exec gen_lagrange4_interpolation")
+            "cd tools/codegen && fo run gen_lagrange4_interpolation")
 
         source = emit_fortran_kernel_ir(ir, spec, ok, message)
         if (.not. ok) error stop "cannot emit Fortran "//target_tag//": "//message
@@ -226,7 +226,7 @@ contains
         spec%generator = str("gen_lagrange4_interpolation")
         spec%generator_revision = str(fortsym_revision())
         spec%regenerate_command = str( &
-            "cd tools/codegen && fo exec gen_lagrange4_interpolation")
+            "cd tools/codegen && fo run gen_lagrange4_interpolation")
 
         source = emit_cuda_device_ir(ir, spec, ok, message)
         if (.not. ok) error stop "cannot emit CUDA leaf: "//message

@@ -45,7 +45,7 @@ tools/codegen/checkout_fortsym.sh ../fortsym
 (
     cd tools/codegen
     FORTNUM_ENZYME_WRAPPER_OUTPUT_DIR="$wrappers" \
-        fo exec gen_enzyme_scalar_wrappers
+        fo run gen_enzyme_scalar_wrappers
 )
 cmake -S . -B build-enzyme -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \

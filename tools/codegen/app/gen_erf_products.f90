@@ -78,7 +78,7 @@ contains
         spec%generator = str("gen_erf_products")
         spec%generator_revision = str(fortsym_revision())
         spec%regenerate_command = str( &
-            "cd tools/codegen && fo exec gen_erf_products")
+            "cd tools/codegen && fo run gen_erf_products")
         spec%openacc_routine_seq = .true.
         spec%openmp_declare_target = .true.
         spec%pure_procedure = .true.

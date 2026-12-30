@@ -85,7 +85,7 @@ contains
         spec%outputs = [str('value'), str('derivative')]
         spec%generator = str('gen_dnestrovskii')
         spec%generator_revision = str(fortsym_revision())
-        spec%regenerate_command = str('cd tools/codegen && fo exec gen_dnestrovskii')
+        spec%regenerate_command = str('cd tools/codegen && fo run gen_dnestrovskii')
         spec%pure_procedure = .true.
         spec%elemental_procedure = .true.
         code = chars(emit_kernel(roots, spec))

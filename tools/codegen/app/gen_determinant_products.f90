@@ -115,7 +115,7 @@ contains
         spec%generator = str("gen_determinant_products")
         spec%generator_revision = str(fortsym_revision())
         spec%regenerate_command = str( &
-            "cd tools/codegen && fo exec gen_determinant_products")
+            "cd tools/codegen && fo run gen_determinant_products")
         spec%openacc_routine_seq = .true.
         spec%openmp_declare_target = .true.
         spec%pure_procedure = .true.
@@ -178,7 +178,7 @@ contains
         spec%generator = str("gen_determinant_products")
         spec%generator_revision = str(fortsym_revision())
         spec%regenerate_command = str( &
-            "cd tools/codegen && fo exec gen_determinant_products")
+            "cd tools/codegen && fo run gen_determinant_products")
         spec%openacc_routine_seq = .true.
         spec%openmp_declare_target = .true.
         spec%pure_procedure = .true.

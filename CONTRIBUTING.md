@@ -30,7 +30,7 @@ cd tools/codegen
 ./check_readback_mutation.sh
 ```
 
-Use `fo test <name>` and `fo exec <target>` for focused Fortran work. Do not
+Use `fo test <name>` and `fo run <target>` for focused Fortran work. Do not
 invoke build-tree test binaries directly.
 
 ## Numerical changes
