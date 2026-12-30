@@ -43,7 +43,7 @@ program gen_dawson_jvp_variants
         generated_path("fortnum_dawson_identity_jvp_kernel.f90"), &
         "selected simplified", "fortnum_generated_dawson_identity_jvp", &
         "fortnum_dawson_identity_jvp_kernel", &
-        "cd tools/codegen && fo exec gen_dawson_jvp_variants", simplified)
+        "cd tools/codegen && fo run gen_dawson_jvp_variants", simplified)
     if (emit_temporary_variants) then
         call write_variant( &
             output_directory//"/fortnum_dawson_jvp_raw.f90", "raw", &
@@ -77,7 +77,7 @@ contains
         character(:), allocatable :: command
 
         command = "cd tools/codegen && FORTNUM_VARIANT_OUTPUT_DIR=<dir> "// &
-            "fo exec gen_dawson_jvp_variants"
+            "fo run gen_dawson_jvp_variants"
     end function temporary_regenerate_command
 
     subroutine prove_equivalent(symbolic_engine, reference, candidate, label)

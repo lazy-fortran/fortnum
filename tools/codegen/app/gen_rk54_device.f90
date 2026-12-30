@@ -271,7 +271,7 @@ contains
         spec%generator = str("gen_rk54_device")
         spec%generator_revision = str(rk54_fortsym_revision())
         spec%regenerate_command = str( &
-            "cd tools/codegen && fo exec gen_rk54_device")
+            "cd tools/codegen && fo run gen_rk54_device")
         spec%openacc_routine_seq = .true.
         spec%openmp_declare_target = .true.
         spec%nvfortran_inline = .true.

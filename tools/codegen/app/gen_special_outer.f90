@@ -153,7 +153,7 @@ contains
         spec%generator = str("gen_special_outer")
         spec%generator_revision = str(fortsym_revision())
         spec%regenerate_command = str( &
-            "cd tools/codegen && fo exec gen_special_outer")
+            "cd tools/codegen && fo run gen_special_outer")
         spec%pure_procedure = .true.
         spec%openmp_declare_target = .true.
         spec%openacc_routine_seq = .true.

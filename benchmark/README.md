@@ -166,7 +166,7 @@ Generate the cumulative CPU report:
 ```bash
 output_dir=$(mktemp -d)
 cd benchmark/report
-fo exec plot_differentiation_report \
+fo run plot_differentiation_report \
   data/mechanism_tournaments.csv \
   data/ode_parameter_crossover.csv \
   "${output_dir}"
@@ -177,7 +177,7 @@ Generate the GPU report:
 ```bash
 output_dir=$(mktemp -d)
 cd benchmark/report
-fo exec plot_gpu_report \
+fo run plot_gpu_report \
   data/gpu_batch_scaling.csv \
   data/gpu_active_scaling.csv \
   data/gpu_profile.csv \
@@ -211,4 +211,4 @@ for aggregate statistics.
 `bench_gram_factor` compares cached and fresh QR workspace costs for a synthetic
 seven-row, sixteen-column matrix. Run with `OPENBLAS_NUM_THREADS=1` inside an
 outer parallel workload; each stream owns its workspace. Five raw CPU-time
-samples are printed by `fo exec bench_gram_factor`.
+samples are printed by `fo run bench_gram_factor`.

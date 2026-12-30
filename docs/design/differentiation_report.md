@@ -86,7 +86,7 @@ Generate them:
 ```bash
 output_dir=$(mktemp -d)
 cd benchmark/report
-fo exec plot_differentiation_report \
+fo run plot_differentiation_report \
   data/mechanism_tournaments.csv \
   data/ode_parameter_crossover.csv \
   "${output_dir}"

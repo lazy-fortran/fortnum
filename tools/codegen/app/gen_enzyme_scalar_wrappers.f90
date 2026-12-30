@@ -207,7 +207,7 @@ contains
         spec%generator_revision = str(fortsym_revision())
         spec%regenerate_command = str( &
             "cd tools/codegen && FORTNUM_ENZYME_WRAPPER_OUTPUT_DIR=<dir> "// &
-            "fo exec gen_enzyme_scalar_wrappers")
+            "fo run gen_enzyme_scalar_wrappers")
         if (count == 1) then
             spec%analytical_jvp_symbol = str( &
                 "fortnum_scalar_analytical_p1_jvp")
@@ -250,7 +250,7 @@ contains
         spec%generator_revision = str(fortsym_revision())
         spec%regenerate_command = str( &
             "cd tools/codegen && FORTNUM_ENZYME_WRAPPER_OUTPUT_DIR=<dir> "// &
-            "fo exec gen_enzyme_scalar_wrappers")
+            "fo run gen_enzyme_scalar_wrappers")
 
         path = directory//"/"//filename
         open (newunit=unit, file=path, status="replace", action="write", &
@@ -276,7 +276,7 @@ contains
         spec%generator_revision = str(fortsym_revision())
         spec%regenerate_command = str( &
             "cd tools/codegen && FORTNUM_ENZYME_WRAPPER_OUTPUT_DIR=<dir> "// &
-            "fo exec gen_enzyme_scalar_wrappers")
+            "fo run gen_enzyme_scalar_wrappers")
 
         path = directory//"/fortnum_enzyme_bspline_fixed_span.f90"
         open (newunit=unit, file=path, status="replace", action="write", &
@@ -309,7 +309,7 @@ contains
         spec%generator_revision = str(fortsym_revision())
         spec%regenerate_command = str( &
             "cd tools/codegen && FORTNUM_ENZYME_WRAPPER_OUTPUT_DIR=<dir> "// &
-            "fo exec gen_enzyme_scalar_wrappers")
+            "fo run gen_enzyme_scalar_wrappers")
 
         path = directory//"/"//filename
         open (newunit=unit, file=path, status="replace", action="write", &
@@ -336,7 +336,7 @@ contains
         spec%generator_revision = str(fortsym_revision())
         spec%regenerate_command = str( &
             "cd tools/codegen && FORTNUM_ENZYME_WRAPPER_OUTPUT_DIR=<dir> "// &
-            "fo exec gen_enzyme_scalar_wrappers")
+            "fo run gen_enzyme_scalar_wrappers")
 
         path = directory//"/fortnum_enzyme_fft8.f90"
         open (newunit=unit, file=path, status="replace", action="write", &

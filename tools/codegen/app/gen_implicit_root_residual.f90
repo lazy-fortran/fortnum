@@ -84,7 +84,7 @@ program gen_implicit_root_residual
     spec%generator = str("gen_implicit_root_residual")
     spec%generator_revision = str(fortsym_revision())
     spec%regenerate_command = str( &
-        "cd tools/codegen && fo exec gen_implicit_root_residual")
+        "cd tools/codegen && fo run gen_implicit_root_residual")
     spec%pure_procedure = .true.
     spec%openmp_declare_target = .true.
     spec%openacc_routine_seq = .true.
@@ -269,7 +269,7 @@ contains
         product_spec%generator = str("gen_implicit_root_residual")
         product_spec%generator_revision = str(fortsym_revision())
         product_spec%regenerate_command = str( &
-            "cd tools/codegen && fo exec gen_implicit_root_residual")
+            "cd tools/codegen && fo run gen_implicit_root_residual")
         product_spec%pure_procedure = .true.
         product_spec%openmp_declare_target = .true.
         product_spec%openacc_routine_seq = .true.

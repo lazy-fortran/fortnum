@@ -123,7 +123,7 @@ contains
         spec%generator = str("gen_multi_input_scalar")
         spec%generator_revision = str(fortsym_revision())
         spec%regenerate_command = str( &
-            "cd tools/codegen && fo exec gen_multi_input_scalar")
+            "cd tools/codegen && fo run gen_multi_input_scalar")
         spec%pure_procedure = .true.
         spec%openmp_declare_target = .true.
         spec%openacc_routine_seq = .true.

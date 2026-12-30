@@ -19,7 +19,7 @@ program gen_coulomb_series
     spec%name = str('coulomb_series_step')
     spec%generator = str('gen_coulomb_series')
     spec%generator_revision = str(fortsym_revision())
-    spec%regenerate_command = str('cd tools/codegen && fo exec gen_coulomb_series')
+    spec%regenerate_command = str('cd tools/codegen && fo run gen_coulomb_series')
     spec%scalar_type = str('real(real128)')
     spec%pure_procedure = .true.
     spec%args = [str('n'), str('eta'), str('rho'), str('f1'), str('f2'), &

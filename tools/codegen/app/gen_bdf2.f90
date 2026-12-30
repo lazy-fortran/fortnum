@@ -50,7 +50,7 @@ contains
         spec%mode = KERNEL_SUBROUTINE
         spec%generator = str('gen_bdf2')
         spec%generator_revision = str(fortsym_revision())
-        spec%regenerate_command = str('cd tools/codegen && fo exec gen_bdf2')
+        spec%regenerate_command = str('cd tools/codegen && fo run gen_bdf2')
         spec%pure_procedure = .true.
         spec%elemental_procedure = .true.
         spec%args = arguments
