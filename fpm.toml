@@ -9,12 +9,12 @@ copyright = "Copyright 2025, lazy-fortran"
 [build]
 auto-tests = true
 [dependencies]
-fortgen = { git = "https://github.com/lazy-fortran/fortgen.git", rev = "6b8cf354cbf5d29c3c32374e123b64a3a7148f5e" }
+fortgen = { git = "https://github.com/lazy-fortran/fortgen.git", rev = "dd6cbff3a59ba4b219ee4ffc7ce4ca16cb84f3a3" }
 openmp = "*"
 
 [dev-dependencies]
 test-drive = { git = "https://github.com/fortran-lang/test-drive.git", rev = "791484a79a24cbc00be6f74e53c6e030cb75efe2" }
-fortplot = { git = "https://github.com/lazy-fortran/fortplot.git", rev = "55912effe13bb09374dfd606b49c41dbe7f7c3cf" }
+fortplot = { git = "https://github.com/lazy-fortran/fortplot.git", rev = "f99f3690b54765a74afa3c715d886ffe7534f0b8" }
 
 # C sources are not recognized as programs by automatic discovery.
 # Declare this entry point so it is not linked into every Fortran test.

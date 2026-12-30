@@ -13,7 +13,7 @@ implicit-external = false
 source-form = "free"
 
 [dependencies]
-fortplot = { git = "https://github.com/lazy-fortran/fortplot.git", rev = "55912effe13bb09374dfd606b49c41dbe7f7c3cf" }
+fortplot = { git = "https://github.com/lazy-fortran/fortplot.git", rev = "f99f3690b54765a74afa3c715d886ffe7534f0b8" }
 
 [[executable]]
 name = "plot_differentiation_report"
