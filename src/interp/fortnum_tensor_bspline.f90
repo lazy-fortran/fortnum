@@ -706,36 +706,45 @@ contains
         ! Position of the second derivative (a, b) in the evaluation table.
         integer, parameter :: h2(2, 2) = reshape([4, 5, 5, 6], [2, 2])
         integer, parameter :: h3(3, 3) = reshape([5, 6, 7, 6, 8, 9, 7, 9, 10], [3, 3])
-        real(dp), allocatable :: v(:, :), work(:)
-        integer :: ip, a, b, len
+        integer :: ip
 
-        len = self%ncomp*(self%degree + 1)
-        ! a thread team costs more than a few points, so small batches such
-        ! as single-point calls from a tracing loop run serially
-        !$omp parallel private(v, work, ip, a, b) if (size(x, 2) >= parallel_points)
-        allocate (v(self%ncomp, 10), work(6*len))
-        !$omp do schedule(static)
-        do ip = 1, size(x, 2)
-            call eval_point(self, order, x(:, ip), v, work)
-            f(:, ip) = v(:, 1)
-            if (order < 1) cycle
-            do a = 1, self%ndim
-                df(a, :, ip) = v(:, 1 + a)
+        ! A thread team costs more than a few points, even one of a single
+        ! thread under a false if clause, so small batches such as
+        ! single-point calls from a tracing loop never enter the region.
+        if (size(x, 2) < parallel_points) then
+            call eval_range(1, size(x, 2))
+        else
+            !$omp parallel do schedule(static)
+            do ip = 1, size(x, 2), parallel_points
+                call eval_range(ip, min(ip + parallel_points - 1, size(x, 2)))
             end do
-            if (order < 2) cycle
-            do b = 1, self%ndim
+            !$omp end parallel do
+        end if
+    contains
+        subroutine eval_range(first, last)
+            integer, intent(in) :: first, last
+            real(dp) :: v(self%ncomp, 10), work(6*self%ncomp*(self%degree + 1))
+            integer :: ip, a, b
+
+            do ip = first, last
+                call eval_point(self, order, x(:, ip), v, work)
+                f(:, ip) = v(:, 1)
+                if (order < 1) cycle
                 do a = 1, self%ndim
-                    if (self%ndim == 2) then
-                        d2f(a, b, :, ip) = v(:, h2(a, b))
-                    else
-                        d2f(a, b, :, ip) = v(:, h3(a, b))
-                    end if
+                    df(a, :, ip) = v(:, 1 + a)
+                end do
+                if (order < 2) cycle
+                do b = 1, self%ndim
+                    do a = 1, self%ndim
+                        if (self%ndim == 2) then
+                            d2f(a, b, :, ip) = v(:, h2(a, b))
+                        else
+                            d2f(a, b, :, ip) = v(:, h3(a, b))
+                        end if
+                    end do
                 end do
             end do
-        end do
-        !$omp end do
-        deallocate (v, work)
-        !$omp end parallel
+        end subroutine eval_range
     end subroutine eval_points
 
     subroutine check_shapes(self, x, f, status)
