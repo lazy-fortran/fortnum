@@ -36,6 +36,7 @@ program test_fortnum_tensor_bspline
         call test_orders(degrees(k))
         call test_periodicity(degrees(k))
         call test_continuity(degrees(k))
+        call test_gradient(degrees(k))
     end do
     call test_taylor(3)
     call test_taylor(5)
@@ -47,6 +48,7 @@ program test_fortnum_tensor_bspline
         call test_orders(degrees(k))
         call test_periodicity(degrees(k))
         call test_continuity(degrees(k))
+        call test_gradient(degrees(k))
     end do
     half = 0
     stretch_factor = 1.0_dp
@@ -450,6 +452,34 @@ contains
                 abs(order(kd, 2) - real(p + 1 - kd, dp)) <= 0.2_dp, order(kd, 2))
         end do
     end subroutine test_orders
+
+    ! tensor_bspline_eval_grad, which has a kernel of its own for two quintic
+    ! components, against value and gradient of tensor_bspline_eval_hess, which the
+    ! exact polynomials and the orders test. Nodes, both ends and other periods count.
+    subroutine test_gradient(p)
+        integer, intent(in) :: p
+
+        integer, parameter :: m = 200
+        type(tensor_bspline_t) :: spl
+        type(fortnum_status_t) :: status
+        real(dp) :: pts(3, m), f(2, m, 2), df(3, 2, m, 2), d2f(3, 3, 2, m), err(2)
+
+        call build_smooth(p, [14, 12, 15], 0.08_dp, spl)
+        pts = sample_points(3, m)
+        pts(:, 1) = lo
+        pts(:, 2) = hi
+        pts(:, 3) = [hi(1), lo(2), 3*lphi]
+        pts(3, 4:40) = pts(3, 4:40) - 2*lphi
+        pts(:2, 41) = [spl%axis(1)%nodes(5), spl%axis(2)%nodes(6)]
+        call tensor_bspline_eval_grad(spl, pts, f(:, :, 1), df(:, :, :, 1), status)
+        call check_ok("gradient eval", status)
+        call tensor_bspline_eval_hess(spl, pts, f(:, :, 2), df(:, :, :, 2), d2f, status)
+        err = [maxval(abs(f(:, :, 1) - f(:, :, 2))), &
+            maxval(abs(df(:, :, :, 1) - df(:, :, :, 2)))] &
+            /[maxval(abs(f(:, :, 2))), maxval(abs(df(:, :, :, 2)))]
+        call check("gradient alone, value", err(1) <= 1.0e-14_dp, err(1))
+        call check("gradient alone, gradient", err(2) <= 1.0e-13_dp, err(2))
+    end subroutine test_gradient
 
     ! Within one cell the spline is a polynomial, so the first- and second-order
     ! Taylor remainders of its value decay as eps^2 and eps^3.

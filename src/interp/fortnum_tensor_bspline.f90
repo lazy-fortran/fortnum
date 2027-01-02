@@ -783,7 +783,10 @@ contains
         integer :: len
 
         len = self%ncomp*(self%degree + 1)
-        if (self%ndim == 3) then
+        if (self%ndim == 3 .and. self%degree == 5 .and. self%ncomp == 2 .and. order == 1) then
+            call grad_quintic_pair(self%axis(1), self%axis(2), self%axis(3), self%coef, &
+                size(self%coef, 2), size(self%coef, 3), x, v)
+        else if (self%ndim == 3) then
             call eval_point_3d(self%axis(1), self%axis(2), self%axis(3), &
                 self%degree, self%ncomp, order, self%coef, size(self%coef, 2), &
                 size(self%coef, 3), x, v, work(1:6*len))
@@ -967,6 +970,103 @@ contains
             call reduce_axis1(p, nc, b1, 0, w(:, 6), v(:, 10))
         end if
     end subroutine eval_point_3d
+
+    ! eval_point_3d for the gradient of a pair of quintic splines, the field of a
+    ! tracing loop. Constant loop bounds let the compiler unroll the recurrence and
+    ! keep the sums over lines of 12 entries in registers.
+    pure subroutine grad_quintic_pair(ax1, ax2, ax3, cf, m1, m2, x, v)
+        type(tensor_bspline_axis_t), intent(in) :: ax1, ax2, ax3
+        integer, intent(in) :: m1, m2
+        real(dp), intent(in) :: cf(2, m1, m2, *)
+        real(dp), intent(in) :: x(3)
+        real(dp), intent(out) :: v(2, 4)
+
+        real(dp) :: b1(6, 0:1), b2(6, 0:1), b3(6, 0:1)
+        real(dp) :: a0(12), a1(12), w0(12), w1(12), w2(12)
+        integer :: q1, q2, q3, i, j, k
+
+        call quintic_basis(ax1, x(1), q1, b1)
+        call quintic_basis(ax2, x(2), q2, b2)
+        call quintic_basis(ax3, x(3), q3, b3)
+        w0 = 0.0_dp
+        w1 = 0.0_dp
+        w2 = 0.0_dp
+        do k = 1, 6
+            call pair_lines(cf(1, q1, q2, q3 + k - 1), 2*m1, b2, a0, a1)
+            do i = 1, 12
+                w0(i) = w0(i) + b3(k, 0)*a0(i)
+                w1(i) = w1(i) + b3(k, 0)*a1(i)
+                w2(i) = w2(i) + b3(k, 1)*a0(i)
+            end do
+        end do
+        do j = 1, 2
+            v(j, :) = 0.0_dp
+            do i = 1, 6
+                v(j, 1) = v(j, 1) + b1(i, 0)*w0(2*i + j - 2)
+                v(j, 2) = v(j, 2) + b1(i, 1)*w0(2*i + j - 2)
+                v(j, 3) = v(j, 3) + b1(i, 0)*w1(2*i + j - 2)
+                v(j, 4) = v(j, 4) + b1(i, 0)*w2(2*i + j - 2)
+            end do
+        end do
+    end subroutine grad_quintic_pair
+
+    ! Sums of 6 lines of 12 entries with the weights b(:, 0) and b(:, 1)
+    pure subroutine pair_lines(c, stride, b, a0, a1)
+        integer, intent(in) :: stride
+        real(dp), intent(in) :: c(stride, 6), b(6, 0:1)
+        real(dp), intent(out) :: a0(12), a1(12)
+
+        integer :: i
+
+        do i = 1, 12
+            a0(i) = b(1, 0)*c(i, 1) + b(2, 0)*c(i, 2) + b(3, 0)*c(i, 3) &
+                + b(4, 0)*c(i, 4) + b(5, 0)*c(i, 5) + b(6, 0)*c(i, 6)
+            a1(i) = b(1, 1)*c(i, 1) + b(2, 1)*c(i, 2) + b(3, 1)*c(i, 3) &
+                + b(4, 1)*c(i, 4) + b(5, 1)*c(i, 5) + b(6, 1)*c(i, 6)
+        end do
+    end subroutine pair_lines
+
+    ! axis_basis for the degree 5 and the first derivative
+    pure subroutine quintic_basis(ax, x, q0, b)
+        type(tensor_bspline_axis_t), intent(in) :: ax
+        real(dp), intent(in) :: x
+        integer, intent(out) :: q0
+        real(dp), intent(out) :: b(6, 0:1)
+
+        integer :: l
+        real(dp) :: xr
+
+        call locate(ax, 5, x, l, xr)
+        call quintic_span(ax%knots(l - 4), ax%rinv(1, l), xr, b)
+        q0 = l - ax%qshift
+    end subroutine quintic_basis
+
+    ! span_basis for the degree 5 and the first derivative
+    pure subroutine quintic_span(tk, rinv, x, b)
+        real(dp), intent(in) :: tk(10), rinv(15), x
+        real(dp), intent(out) :: b(6, 0:1)
+
+        integer, parameter :: p = 5
+        real(dp) :: n(6), tmp(5), saved
+        integer :: j, r
+
+        n(1) = 1.0_dp
+        !GCC$ unroll 5
+        do j = 1, p
+            saved = 0.0_dp
+            !GCC$ unroll 5
+            do r = 1, j
+                tmp(r) = n(r)*rinv(j*(j - 1)/2 + r)
+                n(r) = saved + (tk(p + r) - x)*tmp(r)
+                saved = (x - tk(p + r - j))*tmp(r)
+            end do
+            n(j + 1) = saved
+        end do
+        b(:, 0) = n
+        b(1, 1) = -p*tmp(1)
+        b(2:5, 1) = p*(tmp(1:4) - tmp(2:5))
+        b(6, 1) = p*tmp(5)
+    end subroutine quintic_span
 
     ! uc(e, a) = sum_j b(a, j) cf(base + j*stride + e) over the p+1 lines of
     ! one axis-2 window, for a = 0..order and the first nk <= CHUNK entries.
