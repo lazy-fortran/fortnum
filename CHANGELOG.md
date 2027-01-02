@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `fortnum_tensor_bspline`: gradients of two quintic components in three
+  dimensions, the field of a tracing loop, have a kernel with constant loop
+  bounds. On one thread of an EPYC 9455 a point of a batch of 32 takes 0.12
+  instead of 0.39 us on 32 x 40 x 14 nodes and 0.16 instead of 0.44 us on
+  64 x 128 x 128.
 - `fortnum_tensor_bspline`: batches below 64 points no longer enter a parallel
   region. A single-point gradient of six components takes 0.87 instead of
   1.99 us on one thread of a Ryzen 9 5950X, 1.3 instead of 3.0 us on each of 8.
